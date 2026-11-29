@@ -21,3 +21,30 @@ export interface HistoryItem extends ClaimHistoryItem  {
 export interface ClaimItem {
     article: string
 }
+
+export interface ClaimResultEvidence {
+    evidenceOrder: number;
+    evidence: string;
+    articleReference: string;
+}
+
+export interface ClaimResultStatement {
+    point: string;
+    credibility: string;
+    startIndex: number;
+    endIndex: number;
+    splitOrder: number;
+    evidences: ClaimResultEvidence[];
+}
+
+export interface ClaimResultResponse {
+    claim: ClaimResultStatement[];
+    status: "Completed";
+    summary: string;
+    trustScore: number | null;
+    sourcesCount: number;
+    generatedDate: string;
+    title: string;
+    supportedCount: number;
+    misinformationCount: number;
+}

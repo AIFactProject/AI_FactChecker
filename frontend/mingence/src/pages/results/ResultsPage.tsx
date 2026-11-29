@@ -1,21 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { Page } from "../../common/types";
 import { Icon } from "../../common/Icon";
 import { HistorySidebar } from "../../common/HistorySidebar";
 import type { HistoryItem } from "../../models/resultModel";
-const checks = [
-  {
-    title: "Global average sea level has risen by more than 20 cm since 1900.",
-    status: "Supported",
-    tone: "green",
-  },
-  { title: "The rate of sea level rise is accelerating.", status: "Supported", tone: "green" },
-  {
-    title: "Sea levels will rise by exactly one metre by 2050.",
-    status: "Misinformation",
-    tone: "red",
-  },
-];
+import type { ClaimResultResponse, ClaimResultStatement, ClaimResultEvidence } from "../../models/resultModel";
+import { getClaimResult } from "../../api/request/resultApi";
 
 export function ResultsPage({ 
   inputClaimId,
@@ -31,6 +20,84 @@ export function ResultsPage({
   onHistoryChange: (items: HistoryItem[]) => void;
 }) {
   const [selected, setSelected] = useState<number | null>(0);
+
+  const [currentClaim, setCurrentClaim] = useState<ClaimResultResponse | null>(null);
+
+    useEffect(() => {
+      if (!inputClaimId) {
+          // to go 404
+          return;
+      }
+
+      let isMounted = true;
+
+      const fetchClaim = async () => {
+          try {
+              // setIsLoadingClaim(true);
+              // setClaimError("");
+
+              const response = await getClaimResult(inputClaimId);
+              
+              if (isMounted) {
+                  setCurrentClaim(response);
+              }
+          } catch (error) {
+              if (isMounted) {
+                  
+                // to go 404
+              }
+          } finally {
+              // if (isMounted) {
+              //     setIsLoadingClaim(false);
+              // }
+          }
+      };
+
+      fetchClaim();
+
+      return () => {
+          isMounted = false;
+      };
+    }, [inputClaimId]);
+
+const score = currentClaim?.trustScore ?? null;
+
+const verdict = score === null
+  ? {
+    tone: "",
+    label: "NOT AVAILABLE"
+  }
+  : score < 0.3
+    ? {
+        tone: "red",
+        label: "MOSTLY MISINFORMATION"
+    }
+    : score < 0.7
+        ? {
+            tone: "amber",
+            label: "PARTIALLY SUPPORTED"
+        }
+        : {
+            tone: "green",
+            label: "MOSTLY SUPPORTED"
+        };
+
+  const supported = currentClaim?.supportedCount ?? 0;
+  const misinformation = currentClaim?.misinformationCount ?? 0;
+
+  const verdictMessage =
+      supported === 0 && misinformation === 0
+          ? "No verifiable statements were identified."
+          : misinformation === 0
+              ? "All assessed statements are supported by the available evidence."
+              : supported === 0
+                  ? "All assessed statements contain misinformation."
+                  : supported > misinformation
+                      ? "Most assessed statements are supported, with some misinformation identified."
+                      : supported < misinformation
+                          ? "Most assessed statements contain misinformation, with some supported claims."
+                          : "The assessment found an equal number of supported and misleading statements.";
+
   return (
     <main className="results-layout">
       <HistorySidebar navigate={navigate} active="previous" activeId={inputClaimId} historyItems={historyItems} onHistoryChange={onHistoryChange} />
@@ -52,202 +119,261 @@ export function ResultsPage({
               */}
           </div>
         </div>
-        <div className="document-content">
-          <div className="doc-meta">
-            <span>ARTICLE ANALYSIS</span>
-            <small>Analysed just now</small>
-          </div>
-          <h1>Understanding global sea level rise</h1>
-          <p>
-            Global average sea level has risen by{" "}
-            <mark className="supported" onClick={() => setSelected(0)}>
-              more than 20 centimetres since 1900
-            </mark>
-            , according to long-term observational records.
-          </p>
-          <p>
-            Scientists have also found that{" "}
-            <mark className="supported" onClick={() => setSelected(1)}>
-              the rate of sea level rise is accelerating
-            </mark>{" "}
-            as oceans warm and land ice melts.
-          </p>
-          <p>
-            Some online reports suggest that{" "}
-            <mark className="misinformation" onClick={() => setSelected(2)}>
-              sea levels will rise by exactly one metre by 2050
-            </mark>
-            , creating severe disruption across all coastal cities.
-          </p>
-          <p>
-            While sea level rise poses a serious and growing risk, projections vary significantly by
-            location and depend on future emissions. Current research emphasises ranges and
-            scenarios rather than a single certain outcome.
-          </p>
-          <div className="legend">
-            <span>
-              <i className="green" /> Supported
-            </span>
-            <span>
-              <i className="red" /> Misinformation
-            </span>
-            <span>
-              <i className="gray" /> Insufficient evidence
-            </span>
-          </div>
-          <div className="claims-overview">
-            <div>
-              <strong>3</strong>
-              <span>Claims identified</span>
+        {currentClaim != null && (
+          <div className="document-content">
+            <div className="doc-meta">
+              <span>ARTICLE ANALYSIS</span>
+              <small>Analysed {new Date(currentClaim.generatedDate).toLocaleTimeString("en-SG", {
+                day: "numeric",
+                month: "short",
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: true})}</small>
             </div>
-            <div>
-              <strong className="green-text">2</strong>
-              <span>Supported</span>
+            <h1>{currentClaim.title}</h1>
+
+            {currentClaim.claim.map((claim, index) => {
+              const className =
+                  claim.credibility === "Misinformation"
+                      ? "misinformation"
+                      : claim.credibility === "Trusted"
+                          ? "supported"
+                          : "";
+
+              return (
+                  <p key={index}>
+                      {className && claim.splitOrder !== -1 ? (
+                          <mark
+                              className={className}
+                              onClick={() => setSelected(claim.splitOrder)}
+                          >
+                              {claim.point}
+                          </mark>
+                      ) : (
+                          claim.point
+                      )}
+                  </p>
+              );
+            })}
+            <div className="legend">
+              <span>
+                <i className="green" /> Supported
+              </span>
+              <span>
+                <i className="red" /> Misinformation
+              </span>
+              <span>
+                <i className="gray" /> Insufficient evidence
+              </span>
             </div>
-            <div>
-              <strong className="red-text">1</strong>
-              <span>Misinformation</span>
+            <div className="claims-overview">
+              <div>
+                <strong>{currentClaim.supportedCount + currentClaim.misinformationCount}</strong>
+                <span>Claims identified</span>
+              </div>
+              <div>
+                <strong className="green-text">2</strong>
+                <span>Supported</span>
+              </div>
+              <div>
+                <strong className="red-text">1</strong>
+                <span>Misinformation</span>
+              </div>
             </div>
           </div>
-        </div>
+        )}
+        {currentClaim == null && (
+          <div className="document-content">
+            <div className="doc-meta">
+              <span>ARTICLE ANALYSIS</span>
+            </div>
+            <h1>Loading Analysis</h1>
+          </div>
+        )}
       </section>
 
       <aside className="assessment-panel">
-        <div className="assessment-scroll">
-          <div className="assessment-header">
-            <span>AI assessment</span>
-            <button>•••</button>
-          </div>
-          <div className="verdict-card">
-            <div className="verdict-top">
-              <div className="verdict-icon">
-                <Icon name="shield" size={23} />
-              </div>
-              <span className="badge amber">PARTIALLY SUPPORTED</span>
+        {currentClaim != null && (
+          <div className="assessment-scroll">
+            <div className="assessment-header">
+
+              <span>AI assessment</span>
+              <button>•••</button>
             </div>
-            <h2>Generally accurate, with one significant overstatement.</h2>
-            <p>
-              The central claims align with scientific consensus, but the precise 2050 projection is
-              not supported by current evidence.
-            </p>
-            <small>
-              <Icon name="clock" size={14} /> 5 sources reviewed · Updated just now
-            </small>
-          </div>
-          <div className="breakdown-title">
-            <span>Claim breakdown</span>
-            <strong>{selected === null ? "Select a claim" : `${selected + 1} of 3`}</strong>
-          </div>
-          <div className="claim-list" aria-label="Claims identified">
-            {checks.map((item, index) => (
-              <div className="claim-list-item" key={item.title}>
-                <button
-                  className={selected === index ? "selected" : ""}
-                  onClick={() => setSelected((current) => (current === index ? null : index))}
-                  aria-expanded={selected === index}
-                >
-                  <span className={`status-dot ${item.tone}`} />
-                  <span>
-                    <small>CLAIM {index + 1}</small>
-                    <strong>{item.title}</strong>
-                  </span>
-                  <Icon name="chevron" size={15} />
-                </button>
-                {selected === index && <ClaimBreakdown selected={index} navigate={navigate} />}
+            <div className="verdict-card">
+              <div className="verdict-top">
+                <div className="verdict-icon">
+                  <Icon name="shield" size={23} />
+                </div>
+                <span className={`badge ${verdict.tone}`}>
+                    {verdict.label}
+                </span>
               </div>
-            ))}
-          </div>
+              <h2>{verdictMessage}</h2>
+              <p>
+                {currentClaim.summary}
+              </p>
+              <small>
+                <Icon name="clock" size={14} /> {currentClaim.sourcesCount} sources reviewed · Updated just now
+              </small>
+            </div>
+            <div className="breakdown-title">
+              <span>Claim breakdown</span>
+              <strong>{selected === null ? "Select a claim" : `${selected + 1} of ${currentClaim.supportedCount + currentClaim.misinformationCount}`}</strong>
+            </div>
+            <div className="claim-list" aria-label="Claims identified">
+              {currentClaim.claim
+                .filter((item) => item.splitOrder !== -1)
+                .map((item) => (
+                    <div className="claim-list-item" key={item.splitOrder}>
+                        <button
+                            className={selected === item.splitOrder ? "selected" : ""}
+                            onClick={() =>
+                                setSelected((current) =>
+                                    current === item.splitOrder ? null : item.splitOrder
+                                )
+                            }
+                            aria-expanded={selected === item.splitOrder}
+                        >
+                            <span
+                                className={`status-dot ${
+                                    item.credibility === "Trusted" ? "green" : "red"
+                                }`}
+                            />
+                            <span>
+                                <small>CLAIM {item.splitOrder + 1}</small>
+                                <strong>{item.point}</strong>
+                            </span>
+                            <Icon name="chevron" size={15} />
+                        </button>
+
+                        {selected === item.splitOrder && (
+                            <ClaimBreakdown
+                                split={item}
+                                navigate={navigate}
+                            />
+                        )}
+                    </div>
+                ))}
+            </div>
         </div>
+      )}
       </aside>
     </main>
   );
 }
 
-function ClaimBreakdown({ selected, navigate }: { selected: number; navigate: (p: Page) => void }) {
-  return (
-    <div className="inline-claim-breakdown">
-      <div className="claim-detail">
-        <span className={`badge ${checks[selected].tone}`}>
-          {checks[selected].status.toUpperCase()}
-        </span>
-        <h3>“{checks[selected].title}”</h3>
-        <p>
-          {selected === 0
-            ? "Multiple independent datasets support this statement. NASA and the IPCC estimate global mean sea level has risen approximately 20–23 cm since 1901."
-            : selected === 1
-              ? "Satellite observations show the annual rate has increased from about 1.4 mm per year during much of the 20th century to roughly 3.7 mm per year recently."
-              : "Current major scientific projections do not support a certain one-metre rise by 2050. This figure is closer to some high-emissions projections for 2100, not mid-century."}
-        </p>
-      </div>
-      <div className="evidence-heading">
-        <span>{selected === 2 ? "Contradicting evidence" : "Supporting evidence"}</span>
-        <small>5 SOURCES</small>
-      </div>
-      <Evidence
-        title={
-          selected === 2
-            ? "Sixth Assessment Report: Sea Level Change"
-            : "Global Climate Change: Vital Signs"
-        }
-        source={selected === 2 ? "IPCC · 2023" : "NASA · January 2024"}
-        text={
-          selected === 2
-            ? "Likely global mean sea level rise by 2050 is 0.15–0.29 m relative to 1995–2014."
-            : "Global sea level rose about 21–24 centimetres since 1880."
-        }
-      />
-      <Evidence
-        title={selected === 2 ? "Sea Level Projection Tool" : "The Ocean and Cryosphere"}
-        source={selected === 2 ? "NASA · 2023" : "IPCC · September 2019"}
-        text={
-          selected === 2
-            ? "Mid-century projections remain well below one metre across assessed emissions pathways."
-            : "Mean sea level rose by 0.16 m between 1902 and 2015."
-        }
-      />
-      <Evidence
-        title="Global and Regional Sea Level Rise Scenarios"
-        source="NOAA · February 2022"
-        text="Multiple observation systems confirm long-term global sea level change."
-      />
-      <LockedEvidence index={4} navigate={navigate} />
-      <LockedEvidence index={5} navigate={navigate} />
-      <p className="ai-caveat">
-        <Icon name="sparkles" size={16} /> AI-generated assessment. Review the cited sources and use
-        independent judgement.
-      </p>
-    </div>
-  );
+function ClaimBreakdown({
+    split,
+    navigate
+}: {
+    split: ClaimResultStatement;
+    navigate: (p: Page) => void;
+}) {
+    const tone =
+        split.credibility === "Trusted" ? "green" : "red";
+
+    const evidences = [...split.evidences].sort(
+        (a, b) => a.evidenceOrder - b.evidenceOrder
+    );
+
+    return (
+        <div className="inline-claim-breakdown">
+
+            <div className="claim-detail">
+                <span className={`badge ${tone}`}>
+                    {split.credibility.toUpperCase()}
+                </span>
+
+                <h3>“{split.point}”</h3>
+            </div>
+
+            <div className="evidence-heading">
+                <span>
+                    {split.credibility === "Misinformation"
+                        ? "Contradicting evidence"
+                        : "Supporting evidence"}
+                </span>
+
+                <small>{evidences.length} SOURCES</small>
+            </div>
+
+            {evidences.map((evidence) => (
+                evidence.evidenceOrder >= 4 ? (
+                    <LockedEvidence
+                        key={evidence.evidenceOrder}
+                        evidence={evidence}
+                        navigate={navigate}
+                    />
+                ) : (
+                    <Evidence
+                        key={evidence.evidenceOrder}
+                        articleReference={evidence.articleReference}
+                        text={evidence.evidence}
+                    />
+                )
+            ))}
+
+            <p className="ai-caveat">
+                <Icon name="sparkles" size={16} />
+                AI-generated assessment. Review the cited sources and use
+                independent judgement.
+            </p>
+        </div>
+    );
 }
 
-function LockedEvidence({ index, navigate }: { index: number; navigate: (p: Page) => void }) {
-  return (
-    <article className="evidence-card locked">
-      <div className="locked-blur">
-        <strong>
-          {index === 4 ? "Observed Sea Level Indicators" : "Climate Change Evidence Review"}
-        </strong>
-        <span>Trusted research source</span>
-        <p>Additional evidence and detailed source context is available with Premium.</p>
-      </div>
-      <div className="lock-cover">
-        <Icon name="shield" size={18} />
-        <strong>Premium evidence</strong>
-        <button onClick={() => navigate("pricing")}>Unlock</button>
-      </div>
-    </article>
-  );
+function LockedEvidence({
+    evidence,
+    navigate
+}: {
+    evidence: ClaimResultEvidence;
+    navigate: (p: Page) => void;
+}) {
+    return (
+        <article className="evidence-card locked">
+            <div className="locked-blur">
+                <strong>{evidence.articleReference}</strong>
+                <span>Trusted research source</span>
+                <p>{evidence.evidence}</p>
+            </div>
+
+            <div className="lock-cover">
+                <Icon name="shield" size={18} />
+                <strong>Premium evidence</strong>
+                <button onClick={() => navigate("pricing")}>
+                    Unlock
+                </button>
+            </div>
+        </article>
+    );
 }
 
-function Evidence({ title, source, text }: { title: string; source: string; text: string }) {
+function Evidence({
+  articleReference,
+  text
+}: {
+  articleReference: string;
+  text: string;
+}) {
+  const source = (() => {
+      try {
+          return new URL(articleReference).hostname.replace(/^www\./, "");
+      } catch {
+          return articleReference;
+      }
+  })();
+
   return (
-    <article className="evidence-card">
-      <div>
-        <strong>{title}</strong>
-        <Icon name="external" size={15} />
-      </div>
-      <span>{source}</span>
-      <p>“{text}”</p>
-    </article>
-  );
+      <article className="evidence-card">
+          <div>
+              <strong>{articleReference}</strong>
+              <Icon name="external" size={15} />
+          </div>
+
+          <span>{source}</span>
+
+          <p>“{text}”</p>
+      </article>
+    );
 }

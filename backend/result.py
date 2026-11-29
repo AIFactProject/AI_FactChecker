@@ -1,4 +1,4 @@
-
+from dataclasses import dataclass, asdict
 import uuid
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -11,6 +11,22 @@ from analysis import delete_existing_claim
 
 
 router = APIRouter(tags=["Result"])
+
+
+@dataclass
+class Evidence():
+    evidenceOrder: int
+    evidence : str
+    articleReference : str
+    
+@dataclass
+class SplitStatement():
+    point: str
+    credibility: str
+    startIndex : int
+    endIndex: int
+    splitOrder: int
+    evidences: []
 
 @router.get("/getClaimHistory")
 def get_results(
@@ -170,4 +186,244 @@ def get_analysis(
         raise HTTPException(
             status_code=500,
             detail="Unable to retrieve article."
+        )
+
+
+@router.get("/getClaimResult/{claim_id}")
+def get_analysis(
+    claim_id: uuid.UUID,
+    current_user=Depends(get_current_user),
+):
+    
+    try:
+        user_id = str(current_user.id)
+
+        # Retrieve the encrypted user key.
+        encrypted_key = get_or_create_user_key(current_user)
+
+        with connect_to_database() as conn:
+            with conn.cursor() as cursor:
+
+                # Retrieve the analysis and its status.
+                cursor.execute(
+                    """
+                    SELECT
+                        ac.id,
+                        ac.summary,
+                        ac.score,
+                        ast.status,
+                        ic.article,
+                        ac.generated_date,
+                        ic.article_brief
+                    FROM public.input_claim ic
+                    JOIN public.analysis_claim ac
+                        ON ic.id = ac.input_claim_id
+                    JOIN public.analysis_status ast
+                        ON ast.input_claim_id = ic.id
+                    WHERE ic.id = %s
+                      AND ic.user_id = %s
+                    """,
+                    (
+                        claim_id,
+                        user_id,
+                    ),
+                )
+
+                analysis = cursor.fetchone()
+
+                if not analysis:
+                    raise HTTPException(
+                        status_code=404,
+                        detail="Analysis not found."
+                    )
+
+                analysis_id_db = analysis[0]
+                encrypted_summary = analysis[1]
+                score = analysis[2]
+                status = analysis[3]
+                encrypted_claim = analysis[4]
+                generated_date = analysis[5]
+                encrypted_brief = analysis[6]
+
+                if status != "Completed":
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Analysis has not completed."
+                    )
+
+                # Decrypt analysis summary.
+                summary = decryption(
+                    encrypted_key,
+                    encrypted_summary,
+                )
+
+                claim = decryption(
+                    encrypted_key,
+                    encrypted_claim,
+                )
+
+                brief = decryption(
+                    encrypted_key,
+                    encrypted_brief,
+                ) + "..."
+
+                # Retrieve analysis points.
+                cursor.execute(
+                    """
+                    SELECT
+                        id,
+                        point_text,
+                        credibility
+                    FROM public.analysis_point
+                    WHERE analysis_claim_id = %s
+                    ORDER BY id
+                    """,
+                    (analysis_id_db,),
+                )
+
+                point_rows = cursor.fetchall()
+
+                points = []
+
+                all_evidence = []
+
+                supportedCount = 0
+                misinformationCount = 0
+
+                splits = []
+
+                upperClaim = str.upper(claim)
+
+                for point_id, encrypted_point, credibility in point_rows:
+
+                    if (credibility == "Trusted"):
+                        supportedCount += 1
+                    if (credibility == "Misinformation"):
+                        misinformationCount += 1
+
+                    point_text = decryption(
+                        encrypted_key,
+                        encrypted_point,
+                    )
+
+                    # Retrieve supporting evidence.
+                    cursor.execute(
+                        """
+                        SELECT
+                            evidence_order,
+                            evidence,
+                            article_reference
+                        FROM public.analysis_evidence
+                        WHERE analysis_point_id = %s
+                        ORDER BY evidence_order
+                        """,
+                        (point_id,),
+                    )
+
+                    evidence_rows = cursor.fetchall()
+
+                    evidences = []
+
+                    for (
+                        evidence_order,
+                        encrypted_evidence,
+                        encrypted_reference,
+                    ) in evidence_rows:
+
+                        articleRef = decryption(encrypted_key, encrypted_reference,)
+                        all_evidence.append(articleRef)
+
+                        # evidences.append({
+                        #     "evidenceOrder": evidence_order,
+
+                        #     "evidence": decryption(
+                        #         encrypted_key,
+                        #         encrypted_evidence,
+                        #     ),
+
+                        #     "articleReference": articleRef,
+                        # })
+                        evidences.append(Evidence(evidenceOrder = evidence_order, 
+                                                  evidence = decryption(encrypted_key,encrypted_evidence),
+                                                  articleReference = articleRef))
+
+                    upperText = str.upper(point_text)
+                    search = upperClaim.find(upperText)
+
+                    splits.append(
+                        SplitStatement(point = point_text, 
+                                       credibility = credibility, 
+                                       startIndex = search,
+                                       endIndex = search + len(upperText),
+                                       evidences = sorted(evidences, key=lambda x: x.evidenceOrder),
+                                       splitOrder = -1)
+                    )
+
+                    # points.append({
+                    #     "point": point_text,
+                    #     "credibility": credibility,
+                    #     "evidences": evidences,
+                    # })
+
+                splits.sort(key=lambda x: x.startIndex)
+
+                for index, split in enumerate(splits):
+                        split.splitOrder = index
+
+                completed_splits = []
+                cursor = 0
+
+                for split in splits:
+                    if split.startIndex > cursor:
+                        completed_splits.append(
+                            SplitStatement(
+                                point=claim[cursor:split.startIndex],
+                                credibility="",
+                                startIndex=cursor,
+                                endIndex=split.startIndex,
+                                splitOrder=-1,
+                                evidences=[]
+                            )
+                        )
+
+                    # Append existing split
+                    completed_splits.append(split)
+
+                    cursor = split.endIndex
+
+                if cursor < len(claim):
+                    completed_splits.append(
+                        SplitStatement(
+                            point=claim[cursor:],
+                            credibility="",
+                            startIndex=cursor,
+                            endIndex=len(claim),
+                            splitOrder=-1,
+                            evidences=[]
+                        )
+                    )
+
+                completed_splits.sort(key=lambda x: x.startIndex)
+
+                return {
+                    "claim": [asdict(split) for split in completed_splits],
+                    "status": status,
+                    "summary": summary,
+                    "trustScore": score,
+                    "sourcesCount": len(set(all_evidence)),
+                    "generatedDate": generated_date,
+                    "title": brief,
+                    "supportedCount": supportedCount,
+                    "misinformationCount": misinformationCount
+                }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        print(f"Get claim result error: {error}")
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to retrieve claim result."
         )

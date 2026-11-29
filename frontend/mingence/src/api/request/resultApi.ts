@@ -1,6 +1,6 @@
 import { apiGet, apiPost } from "./api";
 import { getAccessToken } from "../supabase/supabaseAuth";
-import type { ClaimHistoryResponse, ClaimItem } from "../../models/resultModel"
+import type { ClaimHistoryResponse, ClaimItem, ClaimResultResponse } from "../../models/resultModel"
 
 
 export async function getClaimHistory(
@@ -39,6 +39,19 @@ export async function getClaimArticle(
 
     return apiGet<ClaimItem>(
         `/getClaimArticle/${encodeURIComponent(analysisId)}`,
+        accessToken
+    );
+}
+
+
+export async function getClaimResult(
+    claimId: string
+): Promise<ClaimResultResponse> {
+
+    const accessToken = await getAccessToken();
+
+    return apiGet<ClaimResultResponse>(
+        `/getClaimResult/${encodeURIComponent(claimId)}`,
         accessToken
     );
 }
