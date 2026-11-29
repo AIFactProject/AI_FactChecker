@@ -384,7 +384,8 @@ def get_analysis(
                     SELECT
                         id,
                         point_text,
-                        credibility
+                        credibility,
+                        evidence_summary
                     FROM public.analysis_point
                     WHERE analysis_claim_id = %s
                     ORDER BY id
@@ -396,13 +397,15 @@ def get_analysis(
 
                 points = []
 
-                for point_id, encrypted_point, credibility in point_rows:
+                for point_id, encrypted_point, credibility, encrypted_summary in point_rows:
 
                     # Decrypt analysis point.
                     point_text = decryption(
                         encrypted_key,
                         encrypted_point,
                     )
+
+                    evidence_summary = decryption(encrypted_key, encrypted_summary)
 
                     # Retrieve supporting evidence.
                     cursor.execute(
@@ -450,6 +453,7 @@ def get_analysis(
                         "point": point_text,
                         "credibility": credibility,
                         "evidences": evidences,
+                        "evidenceSummary": evidence_summary
                     })
 
                 return {

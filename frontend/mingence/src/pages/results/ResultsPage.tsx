@@ -172,11 +172,11 @@ const verdict = score === null
                 <span>Claims identified</span>
               </div>
               <div>
-                <strong className="green-text">2</strong>
+                <strong className="green-text">{currentClaim.supportedCount}</strong>
                 <span>Supported</span>
               </div>
               <div>
-                <strong className="red-text">1</strong>
+                <strong className="red-text">{currentClaim.misinformationCount}</strong>
                 <span>Misinformation</span>
               </div>
             </div>
@@ -285,7 +285,7 @@ function ClaimBreakdown({
                     {split.credibility.toUpperCase()}
                 </span>
 
-                <h3>“{split.point}”</h3>
+                <h3>{split.evidenceSummary}</h3>
             </div>
 
             <div className="evidence-heading">
