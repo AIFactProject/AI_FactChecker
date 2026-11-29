@@ -131,6 +131,7 @@ def generate_test_points(article):
             ]),
 
             "evidences": evidences,
+            "evidenceSummary": random.choice(LOREM_EVIDENCES)
         })
 
     return points
@@ -215,6 +216,8 @@ def save_analysis_result(
                     point["point"],
                 )
 
+                evidenceSummary = encryption(encrypted_key, point["evidenceSummary"])
+
                 cursor.execute(
                     """
                     INSERT INTO public.analysis_point
@@ -222,10 +225,12 @@ def save_analysis_result(
                         id,
                         analysis_claim_id,
                         point_text,
-                        credibility
+                        credibility,
+                        evidence_summary
                     )
                     VALUES (
                         gen_random_uuid(),
+                        %s,
                         %s,
                         %s,
                         %s
@@ -236,6 +241,7 @@ def save_analysis_result(
                         analysis_claim_id,
                         encrypted_point,
                         point["credibility"],
+                        evidenceSummary
                     ),
                 )
 

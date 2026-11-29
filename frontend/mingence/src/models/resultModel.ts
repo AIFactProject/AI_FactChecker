@@ -35,6 +35,7 @@ export interface ClaimResultStatement {
     endIndex: number;
     splitOrder: number;
     evidences: ClaimResultEvidence[];
+    evidenceSummary: string;
 }
 
 export interface ClaimResultResponse {

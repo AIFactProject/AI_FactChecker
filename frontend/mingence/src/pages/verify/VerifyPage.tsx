@@ -46,6 +46,7 @@ export function VerifyPage({
 }) {
 
   const [claim, setClaim] = useState("");
+  const [claimId, setClaimId] = useState(inputClaimId);
   const [isLoadingClaim, setIsLoadingClaim] = useState(false);
   const [claimError, setClaimError] = useState("");
   const [urlOpen, setUrlOpen] = useState(false);
@@ -55,7 +56,7 @@ export function VerifyPage({
     useState<AnalysisStatus>("Pending");
 
   useEffect(() => {
-    if (!inputClaimId) {
+    if (!claimId) {
         setClaim("");
         setClaimError("");
         return;
@@ -68,7 +69,7 @@ export function VerifyPage({
             setIsLoadingClaim(true);
             setClaimError("");
 
-            const response = await getClaimArticle(inputClaimId);
+            const response = await getClaimArticle(claimId);
             
             if (isMounted) {
                 setClaim(response.article);
@@ -93,7 +94,7 @@ export function VerifyPage({
     return () => {
         isMounted = false;
     };
-  }, [inputClaimId]);
+  }, [claimId]);
 
   const handleAnalyse = async () => {
     if (!claim.trim() || processing) return;
@@ -107,13 +108,14 @@ export function VerifyPage({
       const submission = await submitClaim({
         claim: claim.trim(),
         field_id: "0a0639a0-7be6-4778-a584-85097bcae3b7",
-        old_ref_id: inputClaimId
+        old_ref_id: claimId
       });
 
       const analysisId = submission.analysisId;
 
       console.log("Analysis submitted:", submission);
 
+      setClaimId(submission.inputClaimId)
       // 2. Wait until the backend reports Completed or Failed.
       while (true) {
         await delay(2000);

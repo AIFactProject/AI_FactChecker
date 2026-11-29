@@ -26,6 +26,7 @@ class SplitStatement():
     startIndex : int
     endIndex: int
     splitOrder: int
+    evidenceSummary: str
     evidences: []
 
 @router.get("/getClaimHistory")
@@ -273,7 +274,8 @@ def get_analysis(
                     SELECT
                         id,
                         point_text,
-                        credibility
+                        credibility,
+                        evidence_summary
                     FROM public.analysis_point
                     WHERE analysis_claim_id = %s
                     ORDER BY id
@@ -294,7 +296,7 @@ def get_analysis(
 
                 upperClaim = str.upper(claim)
 
-                for point_id, encrypted_point, credibility in point_rows:
+                for point_id, encrypted_point, credibility, encrypted_summary in point_rows:
 
                     if (credibility == "Trusted"):
                         supportedCount += 1
@@ -304,6 +306,11 @@ def get_analysis(
                     point_text = decryption(
                         encrypted_key,
                         encrypted_point,
+                    )
+
+                    point_summary = decryption(
+                        encrypted_key,
+                        encrypted_summary,
                     )
 
                     # Retrieve supporting evidence.
@@ -356,7 +363,7 @@ def get_analysis(
                                        startIndex = search,
                                        endIndex = search + len(upperText),
                                        evidences = sorted(evidences, key=lambda x: x.evidenceOrder),
-                                       splitOrder = -1)
+                                       splitOrder = -1, evidenceSummary=point_summary)
                     )
 
                     # points.append({
@@ -382,7 +389,8 @@ def get_analysis(
                                 startIndex=cursor,
                                 endIndex=split.startIndex,
                                 splitOrder=-1,
-                                evidences=[]
+                                evidences=[],
+                                evidenceSummary=""
                             )
                         )
 
@@ -399,7 +407,8 @@ def get_analysis(
                             startIndex=cursor,
                             endIndex=len(claim),
                             splitOrder=-1,
-                            evidences=[]
+                            evidences=[],
+                            evidenceSummary=""
                         )
                     )
 
