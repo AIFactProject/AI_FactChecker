@@ -1,0 +1,104 @@
+import os
+import re
+from typing import List
+from dotenv import load_dotenv
+from google import genai
+from google.genai import types
+import trafilatura
+
+from schemas import ClaimExtractionResult
+
+# Load GEMINI_API_KEY from ai_core/.env
+load_dotenv()
+
+# Initialize the Google GenAI client once
+client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+
+# Regex pattern to catch common medical dosages (e.g., "1,000 mg", "400 IU/day", "500 mcg")
+DOSAGE_PATTERN = re.compile(
+    r"\b\d+(?:,\d{3})*(?:\.\d+)?\s*(?:mg|mcg|g|ml|mL|IU|iu|units|%|grams|milligrams)(?:\s*/\s*(?:day|week|kg|dose))?\b",
+    re.IGNORECASE,
+)
+
+
+def fetch_or_clean_text(user_input: str) -> str:
+    """If the user pastes a news URL, scrape the clean article body; otherwise clean raw text."""
+    cleaned = user_input.strip()
+    if cleaned.startswith(("http://", "https://")):
+        downloaded = trafilatura.fetch_url(cleaned)
+        if not downloaded:
+            raise ValueError(f"Could not fetch webpage content from URL: {cleaned}")
+        extracted = trafilatura.extract(downloaded, include_comments=False, include_tables=False)
+        if not extracted:
+            raise ValueError("Webpage was fetched, but no main article text could be extracted.")
+        return extracted.strip()
+    return re.sub(r"\s+", " ", cleaned)
+
+
+def segment_sentences(text: str) -> List[str]:
+    """Splits text into sentences while avoiding breaks on common abbreviations (Dr., U.S., etc.)."""
+    protected = re.sub(r"\b(Dr|Mr|Mrs|Ms|Prof|vs|e\.g|i\.e|U\.S)\.", r"\1<DOT>", text)
+    raw_sentences = re.split(r"(?<=[.!?])\s+", protected)
+    return [s.replace("<DOT>", ".").strip() for s in raw_sentences if s.strip()]
+
+
+def extract_dosages_regex(text: str) -> List[str]:
+    """Deterministic local NLP helper to catch numerical dosages."""
+    return list(dict.fromkeys(match.group(0).strip() for match in DOSAGE_PATTERN.finditer(text)))
+
+
+def extract_claims_and_entities(user_input: str, max_claims: int = 5) -> ClaimExtractionResult:
+    """
+    Main Step 2 Function:
+    1. Cleans raw text or scrapes URL
+    2. Segments sentences
+    3. Filters out non-verifiable opinions (check-worthiness)
+    4. Decomposes compound sentences into standalone atomic claims
+    5. Extracts structured entities (Disease, Drug/Chemical, Dosage, Population)
+    """
+    clean_text = fetch_or_clean_text(user_input)
+    sentences = segment_sentences(clean_text)
+
+    numbered_sentences = "\n".join(f"{i + 1}. {s}" for i, s in enumerate(sentences))
+
+    prompt = f"""
+You are a precision NLP Claim Decomposition and Named Entity Recognition engine for a fact-checking system.
+
+Analyze the numbered sentences below and perform three strict tasks:
+1. CHECK-WORTHINESS FILTERING: Ignore opinions, value judgments, questions, or vague commentary (e.g., "I think healthcare is too expensive"). Only keep sentences containing verifiable factual claims.
+2. ATOMIC CLAIM DECOMPOSITION: Split compound factual sentences into separate, standalone atomic claims. Resolve all pronouns ("it", "they", "this supplement") so each claim makes complete sense on its own without needing the rest of the article. Return at most {max_claims} primary check-worthy claims.
+3. ENTITY EXTRACTION: For each atomic claim, extract structured entities into:
+   - diseases (conditions, viruses, symptoms)
+   - drugs_or_chemicals (medications, supplements, foods, interventions)
+   - dosages (amounts, frequencies, timeframes)
+   - populations (demographics, patient groups)
+
+Sentences to analyze:
+{numbered_sentences}
+"""
+
+    response = client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=ClaimExtractionResult,
+            temperature=0.0,  # Deterministic output
+        ),
+    )
+
+    result = ClaimExtractionResult.model_validate_json(response.text)
+    result.total_sentences_analyzed = len(sentences)
+
+    # Filter safety check + merge any regex-detected dosages that the LLM might have missed
+    verified_claims = []
+    for claim_obj in result.claims:
+        if not claim_obj.check_worthy:
+            continue
+        regex_dosages = extract_dosages_regex(claim_obj.atomic_claim)
+        merged_dosages = list(dict.fromkeys(claim_obj.entities.dosages + regex_dosages))
+        claim_obj.entities.dosages = merged_dosages
+        verified_claims.append(claim_obj)
+
+    result.claims = verified_claims[:max_claims]
+    return result
