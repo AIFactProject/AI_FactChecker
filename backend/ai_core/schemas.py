@@ -1,7 +1,7 @@
 from typing import Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
-
+#step1
 class EvidenceChunk(BaseModel):
     """Contract 1: What Person 1 (Data & Retrieval) hands to Person 2."""
     chunk_id: str = Field(..., description="Unique identifier for the text chunk (e.g., pmid_36070894_c1).")
@@ -11,6 +11,24 @@ class EvidenceChunk(BaseModel):
     pub_date: str = Field(..., description="Publication date in YYYY-MM or YYYY-MM-DD format.")
     study_type: str = Field(..., description="Evidence tier (e.g., RCT, Meta-Analysis, Public Guideline, Observational).")
     hybrid_score: float = Field(..., ge=0.0, le=1.0, description="Combined Dense + BM25 retrieval score (0.0 to 1.0).")
+    #step3
+    rerank_score: Optional[float] = Field(
+        default=None, ge=0.0, le=1.0, description="Cross-Encoder relevance probability (0.0 to 1.0) added by Person 2."
+    )
+
+
+#step3
+class RerankResult(BaseModel):
+    """Output of Step 3: Top gold chunks filtered by the Cross-Encoder."""
+    claim: str = Field(..., description="The claim being evaluated.")
+    total_candidates: int = Field(..., description="Number of chunks received from Person 1's retriever.")
+    top_score: float = Field(..., ge=0.0, le=1.0, description="Highest Cross-Encoder score among all candidates.")
+    needs_query_rewrite: bool = Field(
+        ..., description="True if no chunks passed the relevance threshold (triggers Step 5 CRAG loop)."
+    )
+    reranked_chunks: List[EvidenceChunk] = Field(
+        default_factory=list, description="Top-K chunks that passed the threshold, sorted highest to lowest."
+    )
 
 
 class Citation(BaseModel):
@@ -43,7 +61,7 @@ class VerificationOutput(BaseModel):
         default_factory=list, description="List of verified source citations backing the explanations."
     )
 
-
+#step2
 class BiomedicalEntities(BaseModel):
     """Structured entities extracted from a factual claim for Person 1's retriever."""
     diseases: List[str] = Field(

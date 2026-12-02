@@ -3,6 +3,43 @@ from schemas import EvidenceChunk
 
 MOCK_VITAMIN_D_CHUNKS: List[EvidenceChunk] = [
     EvidenceChunk(
+        chunk_id="pmid_99900001_noise",
+        text=(
+            "Daily supplementation with 1,000 IU of Vitamin D3 combined with calcium carbonate "
+            "improves bone mineral density and reduces hip fracture risk in postmenopausal women "
+            "diagnosed with osteoporosis."
+        ),
+        source_org="PubMed / Osteoporosis Int",
+        url="https://pubmed.ncbi.nlm.nih.gov/00000001/",
+        pub_date="2020-03",
+        study_type="Meta-Analysis",
+        hybrid_score=0.76,  # High vector score because it mentions "Vitamin D"!
+    ),
+    EvidenceChunk(
+        chunk_id="pmid_99900002_noise",
+        text=(
+            "Aged garlic extract taken over 12 weeks produces a modest reduction in systolic "
+            "blood pressure among patients with uncontrolled stage 1 hypertension."
+        ),
+        source_org="PubMed / Nutrition Reviews",
+        url="https://pubmed.ncbi.nlm.nih.gov/00000002/",
+        pub_date="2021-08",
+        study_type="Systematic Review",
+        hybrid_score=0.61,
+    ),
+    EvidenceChunk(
+        chunk_id="who_sleep_noise",
+        text=(
+            "Adults aged 18 to 64 are recommended to maintain consistent sleep schedules of 7 to 9 hours "
+            "per night and limit blue-light screen exposure one hour before bedtime."
+        ),
+        source_org="WHO Public Health",
+        url="https://www.who.int/",
+        pub_date="2022-01",
+        study_type="Public Guideline",
+        hybrid_score=0.52,
+    ),
+    EvidenceChunk(
         chunk_id="pmid_36070894_c1",
         text=(
             "In the CORONAVIT phase 3 randomized controlled trial involving 6,200 UK adults, "
@@ -78,7 +115,7 @@ MOCK_VITAMIN_D_CHUNKS: List[EvidenceChunk] = [
 def mock_retrieve_evidence(
     claim: str,
     entities: Optional[List[str]] = None,
-    top_k: int = 5,
+    top_k: int = 25,
 ) -> List[EvidenceChunk]:
     """
     Simulates Person 1's hybrid retriever so Person 2 can build and test independently.
