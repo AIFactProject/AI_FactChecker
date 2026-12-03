@@ -64,51 +64,52 @@ def delete_existing_claim(cursor, old_ref_id, user_id):
             detail="The referenced claim was not found."
         )
 
-    # Delete associated evidence.
-    cursor.execute(
-        """
-        DELETE FROM public.analysis_evidence
-        WHERE analysis_point_id IN (
-            SELECT ap.id
-            FROM public.analysis_point ap
-            JOIN public.analysis_claim ac
-                ON ac.id = ap.analysis_claim_id
-            WHERE ac.input_claim_id = %s
-        )
-        """,
-        (old_ref_id,),
-    )
+    #----------------- has delete on cascade ---------
+    # # Delete associated evidence.
+    # cursor.execute(
+    #     """
+    #     DELETE FROM public.analysis_evidence
+    #     WHERE analysis_point_id IN (
+    #         SELECT ap.id
+    #         FROM public.analysis_point ap
+    #         JOIN public.analysis_claim ac
+    #             ON ac.id = ap.analysis_claim_id
+    #         WHERE ac.input_claim_id = %s
+    #     )
+    #     """,
+    #     (old_ref_id,),
+    # )
 
-    # Delete associated analysis points.
-    cursor.execute(
-        """
-        DELETE FROM public.analysis_point
-        WHERE analysis_claim_id IN (
-            SELECT id
-            FROM public.analysis_claim
-            WHERE input_claim_id = %s
-        )
-        """,
-        (old_ref_id,),
-    )
+    # # Delete associated analysis points.
+    # cursor.execute(
+    #     """
+    #     DELETE FROM public.analysis_point
+    #     WHERE analysis_claim_id IN (
+    #         SELECT id
+    #         FROM public.analysis_claim
+    #         WHERE input_claim_id = %s
+    #     )
+    #     """,
+    #     (old_ref_id,),
+    # )
 
-    # Delete associated analysis status.
-    cursor.execute(
-        """
-        DELETE FROM public.analysis_status
-        WHERE input_claim_id = %s
-        """,
-        (old_ref_id,),
-    )
+    # # Delete associated analysis status.
+    # cursor.execute(
+    #     """
+    #     DELETE FROM public.analysis_status
+    #     WHERE input_claim_id = %s
+    #     """,
+    #     (old_ref_id,),
+    # )
 
-    # Delete associated analysis claims.
-    cursor.execute(
-        """
-        DELETE FROM public.analysis_claim
-        WHERE input_claim_id = %s
-        """,
-        (old_ref_id,),
-    )
+    # # Delete associated analysis claims.
+    # cursor.execute(
+    #     """
+    #     DELETE FROM public.analysis_claim
+    #     WHERE input_claim_id = %s
+    #     """,
+    #     (old_ref_id,),
+    # )
 
     # Delete the original input claim.
     cursor.execute(

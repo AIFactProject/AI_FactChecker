@@ -79,3 +79,27 @@ export async function apiPost<T>(
 
     return handleResponse<T>(response);
 }
+
+
+// DELETE Request
+export async function apiDelete<T>(
+    endpoint: string,
+    accessToken?: string
+): Promise<T> {
+
+    const headers = new Headers();
+
+    if (accessToken) {
+        headers.set("Authorization", `Bearer ${accessToken}`);
+    }
+
+    const response = await fetch(
+        `${config.apiBaseUrl}${endpoint}`,
+        {
+            method: "DELETE",
+            headers,
+        }
+    );
+
+    return handleResponse<T>(response);
+}

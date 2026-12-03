@@ -1,15 +1,5 @@
-import { apiGet } from "../api/request/api";
+import type { RoleItem } from "./roleModel"
 
-export interface UserInfo {
-    message: string;
-    role: string;
-}
-
-export async function getUserInfo(
-    accessToken: string
-): Promise<UserInfo> {
-    return apiGet<UserInfo>(
-        "/getUserInfo",
-        accessToken
-    );
+export interface UserRoleItem {
+    role: RoleItem
 }

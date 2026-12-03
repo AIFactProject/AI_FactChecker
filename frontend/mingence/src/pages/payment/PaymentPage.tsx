@@ -1,9 +1,20 @@
-import { useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import type { FormEvent } from "react";
 import type { Page, PaidPlan } from "../../common/types";
 import { Icon } from "../../common/Icon";
-export function PaymentPage({ plan, navigate }: { plan: PaidPlan; navigate: (p: Page) => void }) {
-  const price = plan === "Premium" ? 10 : 20;
+import type { RoleItem } from "../../models/roleModel";
+import { purchaseAnalysisRole } from "../../api/request/roleApi"
+
+export function PaymentPage({ 
+  plan, 
+  navigate,
+  userRole
+}: { 
+  plan: RoleItem; 
+  navigate: (p: Page) => void;
+  userRole: RoleItem | null;
+  }) {
+  const price = plan.price;
   const [busy, setBusy] = useState(false);
   const pay = (e: FormEvent) => {
     e.preventDefault();
@@ -46,11 +57,9 @@ export function PaymentPage({ plan, navigate }: { plan: PaidPlan; navigate: (p: 
         </section>
         <aside className="order-summary">
           <span>ORDER SUMMARY</span>
-          <h2>{plan}</h2>
+          <h2>{plan.title}</h2>
           <p>
-            {plan === "Premium"
-              ? "Deeper insight for active research."
-              : "Unlimited, ad-free verification."}
+            {plan.description}
           </p>
           <div>
             <span>Monthly subscription</span>
@@ -67,7 +76,39 @@ export function PaymentPage({ plan, navigate }: { plan: PaidPlan; navigate: (p: 
   );
 }
 
-export function PaymentSuccess({ plan, navigate }: { plan: PaidPlan; navigate: (p: Page) => void }) {
+export function PaymentSuccess({ 
+  plan, 
+  navigate, 
+  handlePurchaseNewRole 
+}: { 
+  plan: RoleItem; 
+  navigate: (p: Page) => void;
+  handlePurchaseNewRole: () => void;
+}) {
+    
+  const hasPurchased = useRef(false);
+
+  useEffect(() => {
+
+      if (hasPurchased.current) return;
+
+      hasPurchased.current = true;
+
+      const fetchPurchase = async () => {
+          try {
+              const response = await purchaseAnalysisRole(plan.id);
+              handlePurchaseNewRole();
+          } catch (error) {
+              console.error("Failed to purchase analysis role:", error);
+
+              hasPurchased.current = false;
+          }
+      };
+
+      fetchPurchase();
+
+  }, [plan.id]);
+
   return (
     <main className="payment-success">
       <div>
@@ -75,7 +116,7 @@ export function PaymentSuccess({ plan, navigate }: { plan: PaidPlan; navigate: (
           <Icon name="check" size={27} />
         </span>
         <span className="simulation-badge">SIMULATION COMPLETE</span>
-        <h1>Your {plan} preview is ready.</h1>
+        <h1>Your {plan.title} preview is ready.</h1>
         <p>
           The simulated payment succeeded. No charge was made and your account plan was not changed.
         </p>

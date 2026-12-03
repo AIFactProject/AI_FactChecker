@@ -40,8 +40,13 @@ export function Header({
           <button className={page === "pricing" ? "active" : ""} onClick={() => go("pricing")}>
             Pricing
           </button>
+          { user ? (
+            <button className={page === "verify" ? "active" : ""} onClick={() => go("verify")}>
+              Verify
+            </button>
+          ) : (<></>)}
           <button className="mobile-account-link" onClick={() => go(user ? "profile" : "login")}>
-            {user ? "Profile" : "Log in"}
+            {user ? (user.user_metadata?.display_name ?? "Profile") : "Log in"}
           </button>
           <button
             className="mobile-account-link"
@@ -61,7 +66,7 @@ export function Header({
           {user ? (
             <>
               <button className="text-btn" onClick={() => go("profile")}>
-                Profile
+                {user.user_metadata?.display_name ?? "Profile"}
               </button>
               <button
                 className="primary-btn small"

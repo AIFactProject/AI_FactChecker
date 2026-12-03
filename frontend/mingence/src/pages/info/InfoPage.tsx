@@ -41,7 +41,7 @@ export function InfoPage({ page, navigate }: { page: Page; navigate: (p: Page) =
   if (page === "privacy")
     return (
       <ContentPage eyebrow="LEGAL" title="Privacy policy">
-        <p className="legal-date">Last updated: 6 March 2026</p>
+        <p className="legal-date">Last updated: 6 Oct 2026</p>
         <h2>What we collect</h2>
         <p>
           We collect the account details you provide, authentication information managed by
@@ -53,13 +53,11 @@ export function InfoPage({ page, navigate }: { page: Page; navigate: (p: Page) =
           service. It will not be sold, used for advertising profiles, or used for any unrelated
           purpose.
         </p>
-        {/*
         <h2>Account deletion</h2>
         <p>
-          Soft-deleted accounts have identifying details replaced with non-reversible hashes and can
-          no longer be accessed.
+          Deleted accounts can no longer be accessed, and identifying account details are removed
+          from normal use.
         </p>
-        */}
         <h2>Student project notice</h2>
         <p>
           Mingence is a student project and should not be used to submit highly sensitive or
@@ -69,7 +67,7 @@ export function InfoPage({ page, navigate }: { page: Page; navigate: (p: Page) =
     );
   return (
     <ContentPage eyebrow="LEGAL" title="Terms of use">
-      <p className="legal-date">Last updated: 6 March 2026</p>
+      <p className="legal-date">Last updated: 6 Oct 2026</p>
       <h2>Educational service</h2>
       <p>
         Mingence is a student project. Its AI-assisted assessments support research and critical

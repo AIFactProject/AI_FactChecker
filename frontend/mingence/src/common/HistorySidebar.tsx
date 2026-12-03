@@ -3,6 +3,8 @@ import type { Page } from "./types";
 import { Icon } from "./Icon";
 import type { ClaimHistoryItem, HistoryItem, ScoreTone } from "../models/resultModel";
 import { getClaimHistory, removeClaim } from "../api/request/resultApi";
+import { ConfirmationModal } from "./ConfirmationModal";
+import type { RoleItem } from "../models/roleModel";
 
 
 export function HistorySidebar({
@@ -11,12 +13,14 @@ export function HistorySidebar({
     activeId = null,
     historyItems,
     onHistoryChange,
+    userRole, 
 }: {
     navigate: (p: Page, id?: string) => void;
     active?: "new" | "previous";
     activeId?: string | null;
     historyItems: HistoryItem[] | null;
     onHistoryChange: (items: HistoryItem[]) => void;
+    userRole: RoleItem | null;
 }) {
   const [checks, setChecks] = useState<HistoryItem[]>([]);
   const [search, setSearch] = useState("");
@@ -26,6 +30,8 @@ export function HistorySidebar({
   const [confirmDelete, setConfirmDelete] = useState<HistoryItem | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+
+  const [collapsed, setCollapsed] = useState(false);
 
   // Determine the score indicator colour.
   const getScoreTone = (score: number): ScoreTone => {
@@ -232,86 +238,128 @@ export function HistorySidebar({
   };
 
   return (
-      <aside className="history-panel">
-          <div className="history-title">
-              <span>Verification history</span>
+      <aside className={collapsed ? "history-panel collapsed" : "history-panel"}>
+            <div className="history-title">
+                {!collapsed && <span>Verification history</span>}
+                <div className="history-title-actions">
+                    {!collapsed && (
+                    <button aria-label="New verification" onClick={() => navigate("verify")}>
+                        +
+                    </button>
+                    )}
+                    <button
+                        className="history-toggle"
+                        aria-label={collapsed ? "Open verification history" : "Close verification history"}
+                        onClick={() => setCollapsed((current) => !current)}
+                    >
+                    <Icon name="chevron" size={15} />
+                    </button>
+                </div>
+            </div>
+            {!collapsed && (
+                <>
+                    <div className="history-search">
+                        <Icon name="search" size={16} />
 
-              <button onClick={() => navigate("verify")}>
-                  +
-              </button>
-          </div>
+                        <input
+                            placeholder="Search history"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                        />
+                    </div>
 
-          <div className="history-search">
-              <Icon name="search" size={16} />
+                    {active === "new" && (
+                        <div className="history-item active">
+                            <div className="history-main">
+                                <span className="status-dot gray" />
 
-              <input
-                  placeholder="Search history"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-              />
-          </div>
+                                <span>
+                                    <strong>New verification</strong>
+                                    <small>Not yet analysed</small>
+                                </span>
+                            </div>
+                        </div>
+                    )}
 
-          {active === "new" && (
-              <div className="history-item active">
-                  <div className="history-main">
-                      <span className="status-dot gray" />
+                    {loading && historyItems === null && (
+                        <div className="history-loading" aria-label="Loading verification history">
+                            {[0, 1, 2, 3, 4].map((item) => (
+                            <div className="history-skeleton" key={item}>
+                                <i />
+                                <span>
+                                <i />
+                                <i />
+                                </span>
+                            </div>
+                            ))}
+                        </div>
+                    )}
 
-                      <span>
-                          <strong>New verification</strong>
-                          <small>Not yet analysed</small>
-                      </span>
-                  </div>
-              </div>
-          )}
+                    {!loading && error && historyItems === null && (
+                        <div className="history-empty">
+                            {error}
+                        </div>
+                    )}
 
-          {loading && historyItems === null && (
-              <div className="history-loading">
-                  <span className="history-spinner" />
-              </div>
-          )}
+                    {/* {historyItems !== null && filteredChecks.length === 0 && (
+                        <div className="history-empty">
+                            No verification history found.
+                        </div>
+                    )} */}
 
-          {!loading && error && historyItems === null && (
-              <div className="history-empty">
-                  {error}
-              </div>
-          )}
-
-          {/* {historyItems !== null && filteredChecks.length === 0 && (
-              <div className="history-empty">
-                  No verification history found.
-              </div>
-          )} */}
-
-          {!loading && !error &&
-              Object.entries(groupedChecks).map(([day, items]) => (
-                  <div key={day}>
-                      <span className="history-date">{day}</span>
-                      {renderChecks(items)}
-                  </div>
-              ))
-          }
-
-          <div className="history-limit">
-              <strong>{historyItems?.length ?? "0"} of 4 checks saved</strong>
-
-              <div>
-                  <i />
-              </div>
-
-              <button onClick={() => navigate("pricing")}>
-                  Upgrade plan
-              </button>
-          </div>
-          {confirmDelete && (
-            <div
-                className="delete-overlay"
-                onClick={() => {
-                    if (!deleting) {
-                        setConfirmDelete(null);
-                        setDeleteError("");
+                    {!loading && !error &&
+                        Object.entries(groupedChecks).map(([day, items]) => (
+                            <div key={day}>
+                                <span className="history-date">{day}</span>
+                                {renderChecks(items)}
+                            </div>
+                        ))
                     }
-                }}
-            >
+
+                    <div className="history-limit">
+                        <strong>{historyItems?.length ?? "0"} of {userRole?.maxStoredClaim ?? "4"} checks saved</strong>
+
+                        <div>
+                            <i
+                                style={{
+                                    width: `${Math.min(
+                                        100,
+                                        ((historyItems?.length ?? 0) /
+                                        (userRole?.maxStoredClaim || 4)) * 100
+                                    )}%`
+                                }}
+                            />
+                        </div>
+
+                        <button onClick={() => navigate("pricing")}>
+                            Upgrade plan
+                        </button>
+                    </div>
+
+                </>
+            )}
+            { confirmDelete && (
+                <ConfirmationModal
+                    title="Delete this fact-check?"
+                    message={`“${confirmDelete.article_brief}” will be removed from your verification history. This action cannot be undone.`}
+                    confirmLabel="Delete fact-check"
+                    danger
+                    onCancel={() => setConfirmDelete(null)}
+                    onConfirm={handleDeleteClaim}
+                    />
+                )}
+
+{/* 
+            { confirmDelete && (
+                <div
+                    className="delete-overlay"
+                    onClick={() => {
+                        if (!deleting) {
+                            setConfirmDelete(null);
+                            setDeleteError("");
+                        }
+                    }}
+                >
                 <div
                     className="delete-dialog"
                     role="dialog"
@@ -362,7 +410,7 @@ export function HistorySidebar({
                     </div>
                 </div>
             </div>
-        )}
+        )} */}
       </aside>
   );
 }

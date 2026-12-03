@@ -1,8 +1,8 @@
 import type { Page } from "./types";
 import { Logo } from "./Logo";
-export function Footer({ navigate }: { navigate: (p: Page) => void }) {
+export function Footer({ navigate, landing = false }: { navigate: (p: Page) => void; landing?: boolean }) {
   return (
-    <footer>
+    <footer className={landing ? "home-footer" : ""}>
       <div className="footer-inner">
         <div>
           <Logo onClick={() => navigate("home")} />
@@ -31,7 +31,7 @@ export function Footer({ navigate }: { navigate: (p: Page) => void }) {
         </div>
       </div>
       <div className="footer-bottom">
-        <span>© 2025 Mingence. All rights reserved.</span>
+        <span>© 2026 Mingence. All rights reserved.</span>
         <span>Built for clarity and responsible use of AI.</span>
       </div>
     </footer>
