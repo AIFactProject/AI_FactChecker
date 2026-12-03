@@ -4,6 +4,7 @@ import type { Page } from "../../common/types";
 import { Icon } from "../../common/Icon";
 import { Logo } from "../../common/Logo";
 import { signInWithPassword, signUpWithEmail, signInWithGoogle } from "../../api/supabase/supabaseAuth";
+import mingenceLogo from "../../assets/mingence-logo.svg";
 export function AuthPage({ mode, navigate }: { mode: "login" | "register"; navigate: (p: Page) => void }) {
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -44,7 +45,10 @@ export function AuthPage({ mode, navigate }: { mode: "login" | "register"; navig
         <Logo onClick={() => navigate("home")} />
         <div>
           <div className="auth-art">
-            <span>明</span>
+            {/* <span>
+              <img src={mingenceLogo} alt="" />
+            </span> */}
+            <img src={mingenceLogo} alt="" style={{ maxWidth: "80%" }}/>
             <i className="ring r1" />
             <i className="ring r2" />
             <i className="dot d1" />
@@ -57,7 +61,7 @@ export function AuthPage({ mode, navigate }: { mode: "login" | "register"; navig
           </blockquote>
           <p>AI-assisted verification, grounded in evidence.</p>
         </div>
-        <small>© 2025 Mingence. Responsible AI for informed decisions.</small>
+        <small>© 2026 Mingence. Responsible AI for informed decisions.</small>
       </section>
       <section className="auth-form-wrap">
         <div className="auth-form">

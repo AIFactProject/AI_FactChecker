@@ -17,6 +17,11 @@ SUPABASE_PUBLISHABLE_KEY = os.getenv(
 ).strip()
 
 
+SUPABASE_SECRET_KEY = os.getenv(
+    "SUPABASE_SECRET_KEY", ""
+).strip()
+
+
 security = HTTPBearer(auto_error=False)
 
 supabase: Client | None = None
@@ -32,6 +37,11 @@ else:
         "SUPABASE_PUBLISHABLE_KEY."
     )
 
+if SUPABASE_URL and SUPABASE_SECRET_KEY:
+    supabase_admin = create_client(
+        SUPABASE_URL,
+        SUPABASE_SECRET_KEY
+    )
 
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
@@ -89,3 +99,12 @@ def get_current_user(
             detail="Invalid or expired authentication token.",
             headers={"WWW-Authenticate": "Bearer"},
         ) from error
+
+
+def removeUser(userId):
+    if not supabase_admin:
+        raise Exception("Supabase admin client is not initialized")
+
+    response = supabase_admin.auth.admin.delete_user(userId)
+
+    return response

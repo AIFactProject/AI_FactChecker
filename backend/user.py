@@ -1,10 +1,13 @@
 import logging
 
-from fastapi import HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from psycopg.rows import dict_row
 from encryption import generateUserKey
 
+from userAuth import get_current_user, removeUser
 from userDB import connect_to_database
+
+router = APIRouter(tags=["User"])
 
 
 def get_or_create_user_key(current_user):
@@ -167,3 +170,88 @@ def get_or_create_user_role(current_user):
             status_code=500,
             detail="Unable to retrieve user analysis role."
         ) from error
+
+
+@router.get("/getUserRole")
+def get_user_role(
+    current_user=Depends(get_current_user),
+):
+    
+    try:
+        user_id = str(current_user.id)
+
+        with connect_to_database() as conn:
+            with conn.cursor() as cursor:
+
+                cursor.execute(
+                    """
+                    SELECT
+                        ar.id,
+                        ar.title,
+                        ar.description,
+                        ar.features,
+                        ar.side_ads,
+                        ar.analysis_ads,
+                        ar.max_stored_claim,
+                        ar.max_evidence_per_claim
+                    FROM public.user_role ur
+                    INNER JOIN public.analysis_role ar
+                        ON ur.analysis_role_id = ar.id
+                    WHERE ur.user_id = %s
+                    AND ar.start_date <= NOW()
+                    AND (ar.end_date IS NULL OR ar.end_date > NOW())
+                    ORDER BY ar.start_date DESC
+                    LIMIT 1
+                    """,
+                    (str(current_user.id),)
+                )
+
+                row = cursor.fetchone()
+
+                if row is None:
+                    return {
+                        "role": None,
+                        "message": "No active role found."
+                    }
+
+                role = {
+                    "id": str(row[0]),
+                    "title": row[1],
+                    "description": row[2],
+                    "features": row[3],
+                    "sideAds": bool(row[4]),
+                    "analysisAds": bool(row[5]),
+                    "maxStoredClaim": row[6],
+                    "maxEvidencePerClaim": row[7],
+                }
+
+                return {
+                    "role": role
+                }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to retrieve roles: {str(e)}"
+        )
+
+@router.delete("/removeUser")
+def remove_user(
+    current_user=Depends(get_current_user),
+):
+    try:
+        user_id = str(current_user.id)
+
+        removeUser(user_id)
+
+        return {
+            "success": True,
+            "message": "Account deleted successfully"
+        }
+
+    except Exception as e:
+        print(e)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to delete user account: {str(e)}"
+        )

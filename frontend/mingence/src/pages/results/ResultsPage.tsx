@@ -5,6 +5,7 @@ import { HistorySidebar } from "../../common/HistorySidebar";
 import type { HistoryItem } from "../../models/resultModel";
 import type { ClaimResultResponse, ClaimResultStatement, ClaimResultEvidence } from "../../models/resultModel";
 import { getClaimResult } from "../../api/request/resultApi";
+import type { RoleItem } from "../../models/roleModel";
 
 export function ResultsPage({ 
   inputClaimId,
@@ -12,16 +13,135 @@ export function ResultsPage({
   onEdit,
   historyItems,
   onHistoryChange,
+  userRole,
 }: { 
   inputClaimId: string;
   navigate: (p: Page) => void; 
   onEdit: () => void;
   historyItems: HistoryItem[] | null;
   onHistoryChange: (items: HistoryItem[]) => void;
+  userRole: RoleItem | null;
 }) {
   const [selected, setSelected] = useState<number | null>(0);
 
   const [currentClaim, setCurrentClaim] = useState<ClaimResultResponse | null>(null);
+
+    
+    function ClaimBreakdown({
+        split,
+        navigate
+    }: {
+        split: ClaimResultStatement;
+        navigate: (p: Page) => void;
+    }) {
+        const tone =
+            split.credibility === "Trusted" ? "green" : "red";
+
+        const evidences = [...split.evidences].sort(
+            (a, b) => a.evidenceOrder - b.evidenceOrder
+        );
+
+        return (
+            <div className="inline-claim-breakdown">
+
+                <div className="claim-detail">
+                    <span className={`badge ${tone}`}>
+                        {split.credibility.toUpperCase()}
+                    </span>
+
+                    <h3>{split.evidenceSummary}</h3>
+                </div>
+
+                <div className="evidence-heading">
+                    <span>
+                        {split.credibility === "Misinformation"
+                            ? "Contradicting evidence"
+                            : "Supporting evidence"}
+                    </span>
+
+                    <small>{evidences.length} SOURCES</small>
+                </div>
+
+                {evidences.map((evidence) => (
+                    evidence.evidenceOrder >= (userRole?.maxEvidencePerClaim === 0 ? 1000000 : (userRole?.maxEvidencePerClaim ?? 3) + 1) ? (
+                        <LockedEvidence
+                            key={evidence.evidenceOrder}
+                            evidence={evidence}
+                            navigate={navigate}
+                        />
+                    ) : (
+                        <Evidence
+                            key={evidence.evidenceOrder}
+                            articleReference={evidence.articleReference}
+                            text={evidence.evidence}
+                        />
+                    )
+                ))}
+
+                <p className="ai-caveat">
+                    <Icon name="sparkles" size={16} />
+                    AI-generated assessment. Review the cited sources and use
+                    independent judgement.
+                </p>
+            </div>
+        );
+    }
+
+    function LockedEvidence({
+        evidence,
+        navigate
+    }: {
+        evidence: ClaimResultEvidence;
+        navigate: (p: Page) => void;
+    }) {
+        return (
+            <article className="evidence-card locked">
+                <div className="locked-blur">
+                    <strong>{evidence.articleReference}</strong>
+                    <span>Trusted research source</span>
+                    <p>{evidence.evidence}</p>
+                </div>
+
+                <div className="lock-cover">
+                    <Icon name="shield" size={18} />
+                    <strong>Premium evidence</strong>
+                    <button onClick={() => navigate("pricing")}>
+                        Unlock
+                    </button>
+                </div>
+            </article>
+        );
+    }
+
+    function Evidence({
+    articleReference,
+    text
+    }: {
+    articleReference: string;
+    text: string;
+    }) {
+    const source = (() => {
+        try {
+            return new URL(articleReference).hostname.replace(/^www\./, "");
+        } catch {
+            return articleReference;
+        }
+    })();
+
+    return (
+        <article className="evidence-card">
+            <div>
+                <strong>{articleReference}</strong>
+                <Icon name="external" size={15} />
+            </div>
+
+            <span>{source}</span>
+
+            <p>“{text}”</p>
+        </article>
+        );
+    }
+
 
     useEffect(() => {
       if (!inputClaimId) {
@@ -100,13 +220,13 @@ const verdict = score === null
 
   return (
     <main className="results-layout">
-      <HistorySidebar navigate={navigate} active="previous" activeId={inputClaimId} historyItems={historyItems} onHistoryChange={onHistoryChange} />
+      <HistorySidebar navigate={navigate} active="previous" activeId={inputClaimId} historyItems={historyItems} onHistoryChange={onHistoryChange} userRole={userRole} />
 
       <section className="document-panel">
         <div className="result-toolbar">
           <div>
-            <button onClick={() => navigate("verify")}>‹</button>
-            <span>Analysis</span>
+            {/* <button onClick={() => navigate("verify")}>‹</button>
+            <span>Analysis</span> */}
           </div>
           <div className="toolbar-actions">
             <button className="outline-icon" onClick={onEdit}>
@@ -183,12 +303,30 @@ const verdict = score === null
           </div>
         )}
         {currentClaim == null && (
-          <div className="document-content">
-            <div className="doc-meta">
-              <span>ARTICLE ANALYSIS</span>
+            <div className="document-content skeleton-content">
+                <div className="doc-meta">
+                    <span>ARTICLE ANALYSIS</span>
+                </div>
+
+                <div className="skeleton skeleton-title" />
+
+                <div className="skeleton-paragraph">
+                    <div className="skeleton skeleton-line" />
+                    <div className="skeleton skeleton-line" />
+                    <div className="skeleton skeleton-line short" />
+                </div>
+
+                <div className="skeleton-paragraph">
+                    <div className="skeleton skeleton-line" />
+                    <div className="skeleton skeleton-line" />
+                    <div className="skeleton skeleton-line medium" />
+                </div>
+
+                <div className="skeleton-paragraph">
+                    <div className="skeleton skeleton-line" />
+                    <div className="skeleton skeleton-line short" />
+                </div>
             </div>
-            <h1>Loading Analysis</h1>
-          </div>
         )}
       </section>
 
@@ -261,119 +399,4 @@ const verdict = score === null
       </aside>
     </main>
   );
-}
-
-function ClaimBreakdown({
-    split,
-    navigate
-}: {
-    split: ClaimResultStatement;
-    navigate: (p: Page) => void;
-}) {
-    const tone =
-        split.credibility === "Trusted" ? "green" : "red";
-
-    const evidences = [...split.evidences].sort(
-        (a, b) => a.evidenceOrder - b.evidenceOrder
-    );
-
-    return (
-        <div className="inline-claim-breakdown">
-
-            <div className="claim-detail">
-                <span className={`badge ${tone}`}>
-                    {split.credibility.toUpperCase()}
-                </span>
-
-                <h3>{split.evidenceSummary}</h3>
-            </div>
-
-            <div className="evidence-heading">
-                <span>
-                    {split.credibility === "Misinformation"
-                        ? "Contradicting evidence"
-                        : "Supporting evidence"}
-                </span>
-
-                <small>{evidences.length} SOURCES</small>
-            </div>
-
-            {evidences.map((evidence) => (
-                evidence.evidenceOrder >= 4 ? (
-                    <LockedEvidence
-                        key={evidence.evidenceOrder}
-                        evidence={evidence}
-                        navigate={navigate}
-                    />
-                ) : (
-                    <Evidence
-                        key={evidence.evidenceOrder}
-                        articleReference={evidence.articleReference}
-                        text={evidence.evidence}
-                    />
-                )
-            ))}
-
-            <p className="ai-caveat">
-                <Icon name="sparkles" size={16} />
-                AI-generated assessment. Review the cited sources and use
-                independent judgement.
-            </p>
-        </div>
-    );
-}
-
-function LockedEvidence({
-    evidence,
-    navigate
-}: {
-    evidence: ClaimResultEvidence;
-    navigate: (p: Page) => void;
-}) {
-    return (
-        <article className="evidence-card locked">
-            <div className="locked-blur">
-                <strong>{evidence.articleReference}</strong>
-                <span>Trusted research source</span>
-                <p>{evidence.evidence}</p>
-            </div>
-
-            <div className="lock-cover">
-                <Icon name="shield" size={18} />
-                <strong>Premium evidence</strong>
-                <button onClick={() => navigate("pricing")}>
-                    Unlock
-                </button>
-            </div>
-        </article>
-    );
-}
-
-function Evidence({
-  articleReference,
-  text
-}: {
-  articleReference: string;
-  text: string;
-}) {
-  const source = (() => {
-      try {
-          return new URL(articleReference).hostname.replace(/^www\./, "");
-      } catch {
-          return articleReference;
-      }
-  })();
-
-  return (
-      <article className="evidence-card">
-          <div>
-              <strong>{articleReference}</strong>
-              <Icon name="external" size={15} />
-          </div>
-
-          <span>{source}</span>
-
-          <p>“{text}”</p>
-      </article>
-    );
 }

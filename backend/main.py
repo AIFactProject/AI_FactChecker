@@ -11,6 +11,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from analysis import router as analysis_router
 from result import router as result_router
+from roleFeature import router as role_router
+from user import router as user_router
 
 app = FastAPI(
     title="Mingence API",
@@ -45,6 +47,8 @@ def testGet(test: str):
 
 app.include_router(analysis_router)
 app.include_router(result_router)
+app.include_router(role_router)
+app.include_router(user_router)
 
 @app.get("/getUserInfo")
 def getUserInfo(current_user=Depends(get_current_user)):

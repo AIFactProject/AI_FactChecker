@@ -9,6 +9,9 @@ import { submitClaim, getAnalysisStatus, getAnalysis,} from "../../api/request/a
 import { getClaimArticle } from "../../api/request/resultApi";
 import type { AnalysisStatus } from "../../models/analysisModel";
 import type { ClaimItem } from "../../models/resultModel";
+import { ConfirmationModal } from "../../common/ConfirmationModal"
+import mingenceLogo from "../../assets/mingence-logo.svg";
+import type { RoleItem } from "../../models/roleModel";
 
 const STATUS_PROGRESS: Record<AnalysisStatus, number> = {
   "Pending": 5,
@@ -37,12 +40,14 @@ export function VerifyPage({
   navigate,
   historyItems,
   onHistoryChange,
+  userRole,
 }: {
   inputClaimId: string | null;
   onComplete: (text: string) => void;
   navigate: (p: Page) => void;
   historyItems: HistoryItem[] | null;
   onHistoryChange: (items: HistoryItem[]) => void;
+  userRole: RoleItem | null;
 }) {
 
   const [claim, setClaim] = useState("");
@@ -52,6 +57,7 @@ export function VerifyPage({
   const [urlOpen, setUrlOpen] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [confirmAnalysis, setConfirmAnalysis] = useState(false);
   const [currentStatus, setCurrentStatus] =
     useState<AnalysisStatus>("Pending");
 
@@ -154,7 +160,7 @@ export function VerifyPage({
 
   return (
     <main className="verify-workspace">
-      <HistorySidebar navigate={navigate} active={inputClaimId ? "previous" : "new"} activeId={inputClaimId} historyItems={historyItems} onHistoryChange={onHistoryChange} />
+      <HistorySidebar navigate={navigate} active={inputClaimId ? "previous" : "new"} activeId={inputClaimId} historyItems={historyItems} onHistoryChange={onHistoryChange} userRole={userRole} />
       <section className="app-bg verify-page">
         <div className="verify-shell">
           <div className="verify-heading">
@@ -200,7 +206,38 @@ export function VerifyPage({
               <span>or enter content below</span>
             </div>
             <div className="text-entry">
-              <label>Statement or claim</label>
+
+              <div className="text-entry-heading">
+                <label htmlFor="claim-input">Statement or claim</label>
+                <select defaultValue="Healthcare" aria-label="Claim category">
+                  <option>Healthcare</option>
+                  <option>Others</option>
+                </select>
+              </div>
+
+              <textarea
+                id="claim-input"
+                value={claim}
+                onChange={(e) => setClaim(e.target.value)}
+                maxLength={1500}
+                placeholder={
+                  isLoadingClaim
+                      ? "Loading article..."
+                      : "Enter the article you want to verify..."
+                }
+                disabled={processing || isLoadingClaim}
+              />
+              {isLoadingClaim ? (
+                <div className="claim-input-loading">
+                  <i />
+                  <span>Loading analysis...</span>
+                </div>
+              ) : (
+                <span>{claim.length} / 1500</span>
+              )}
+            </div>
+
+              {/* <label>Statement or claim</label>
               <textarea
                 value={claim}
                 onChange={(e) => setClaim(e.target.value)}
@@ -213,15 +250,15 @@ export function VerifyPage({
                 disabled={processing || isLoadingClaim}
               />
               <span>{claim.length} / 1500</span>
-            </div>
+            </div> */}
             <div className="verify-footer">
               <p>
                 <Icon name="shield" size={17} /> Your submission is private and handled securely.
               </p>
               <button
                 className="primary-btn"
-                disabled={!claim.trim() || processing}
-                onClick={handleAnalyse}
+                disabled={!claim.trim() || processing || (claimId != null && userRole != null && historyItems != null && userRole.maxStoredClaim < historyItems.length)}
+                onClick={claimId ? () => setConfirmAnalysis(true) : handleAnalyse}
               >
                 {processing ? "Analysing..." : "Analyse content"}{" "}
                 {!processing && <Icon name="arrow" size={18} />}
@@ -240,19 +277,39 @@ export function VerifyPage({
           </div>
         </div>
       </section>
-      <AdSidebar compact />
+      {(userRole == null || userRole?.sideAds) && (
+        <AdSidebar compact />
+      )}
+      
+
+      {confirmAnalysis && (
+        <ConfirmationModal
+          title="Analyse this claim?"
+          message="It will remove any existing analysis of the current claim."
+          confirmLabel="Continue analysis"
+          onCancel={() => setConfirmAnalysis(false)}
+          onConfirm={() => {
+            setConfirmAnalysis(false);
+            handleAnalyse();
+          }}
+        />
+      )}
       {processing && (
         <div className="loading-overlay">
           <div className="loading-dialog">
-            <span className="ad-label">ADVERTISEMENT</span>
+            <span className="ad-label">
+              {userRole == null || userRole.analysisAds ? "ADVERTISEMENT" : "Analysis"}
+              </span>
             <div className="loading-ad">
-              <div>
-                <span>明</span>
-              </div>
-              <small>RESEARCH ESSENTIALS</small>
-              <h2>Read critically. Research confidently.</h2>
-              <p>A free guide to recognising trustworthy sources online.</p>
-              <button>Explore the guide</button>
+                <img src={mingenceLogo} style={{ width: '80px', height: 'auto', display: 'block', margin: '0 auto' }}/>
+              {(userRole == null || userRole.analysisAds) && (
+                <>
+                  <small>RESEARCH ESSENTIALS</small>
+                  <h2>Read critically. Research confidently.</h2>
+                  <p>A free guide to recognising trustworthy sources online.</p>
+                  <button>Explore the guide</button>
+                </>
+              )}
             </div>
             <div className="processing">
               <div className="processing-top">
