@@ -5,7 +5,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-ROOT_ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
+ROOT_ENV_PATH = Path(__file__).resolve().parent.parent.parent / ".env"
 load_dotenv(ROOT_ENV_PATH, override=False)
 
 ENCRYPT_KEY = os.getenv("ENCRYPT_KEY", "")

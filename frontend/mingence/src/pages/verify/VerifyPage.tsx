@@ -12,6 +12,8 @@ import type { ClaimItem } from "../../models/resultModel";
 import { ConfirmationModal } from "../../common/ConfirmationModal"
 import mingenceLogo from "../../assets/mingence-logo.svg";
 import type { RoleItem } from "../../models/roleModel";
+import type { AnalysisField } from "../../models/analysisFieldModel";
+import { getAnalysisFields } from "../../api/request/analysisFieldApi";
 
 const STATUS_PROGRESS: Record<AnalysisStatus, number> = {
   "Pending": 5,
@@ -60,6 +62,41 @@ export function VerifyPage({
   const [confirmAnalysis, setConfirmAnalysis] = useState(false);
   const [currentStatus, setCurrentStatus] =
     useState<AnalysisStatus>("Pending");
+  const [analysisFields, setAnalysisFields] = useState<AnalysisField[]>([]);
+  const [selectedFieldId, setSelectedFieldId] = useState("");
+  const [isLoadingFields, setIsLoadingFields] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchFields = async () => {
+      try {
+        setIsLoadingFields(true);
+
+        const response = await getAnalysisFields();
+
+        if (isMounted) {
+          setAnalysisFields(response.analysisFields);
+
+          if (!claimId && response.analysisFields.length > 0) {
+            setSelectedFieldId(response.analysisFields[0].id);
+          }
+        }
+      } catch (error) {
+        console.error("Failed to retrieve analysis fields:", error);
+      } finally {
+        if (isMounted) {
+          setIsLoadingFields(false);
+        }
+      }
+    };
+
+    fetchFields();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!claimId) {
@@ -78,7 +115,11 @@ export function VerifyPage({
             const response = await getClaimArticle(claimId);
             
             if (isMounted) {
-                setClaim(response.article);
+              setClaim(response.article);
+
+              if (response.analysisFieldId) {
+                setSelectedFieldId(response.analysisFieldId);
+              }
             }
         } catch (error) {
             if (isMounted) {
@@ -96,7 +137,6 @@ export function VerifyPage({
     };
 
     fetchClaim();
-
     return () => {
         isMounted = false;
     };
@@ -104,7 +144,7 @@ export function VerifyPage({
 
   const handleAnalyse = async () => {
     if (!claim.trim() || processing) return;
-
+    
     setProcessing(true);
     setProgress(STATUS_PROGRESS["Pending"]);
     setCurrentStatus("Pending");
@@ -113,7 +153,7 @@ export function VerifyPage({
       // 1. Submit the claim to the backend.
       const submission = await submitClaim({
         claim: claim.trim(),
-        field_id: "0a0639a0-7be6-4778-a584-85097bcae3b7",
+        field_id: selectedFieldId ?? "0a0639a0-7be6-4778-a584-85097bcae3b7",
         old_ref_id: claimId
       });
 
@@ -209,9 +249,16 @@ export function VerifyPage({
 
               <div className="text-entry-heading">
                 <label htmlFor="claim-input">Statement or claim</label>
-                <select defaultValue="Healthcare" aria-label="Claim category">
-                  <option>Healthcare</option>
-                  <option>Others</option>
+                <select
+                  value={selectedFieldId}
+                  onChange={(e) => setSelectedFieldId(e.target.value)}
+                  aria-label="Claim category"
+                  disabled={isLoadingFields || analysisFields.length === 0}>
+                    {analysisFields.map((field) => (
+                      <option key={field.id} value={field.id}>
+                        {field.description}
+                      </option>
+                    ))}
                 </select>
               </div>
 
@@ -257,7 +304,7 @@ export function VerifyPage({
               </p>
               <button
                 className="primary-btn"
-                disabled={!claim.trim() || processing || (claimId != null && userRole != null && historyItems != null && userRole.maxStoredClaim < historyItems.length)}
+                disabled={!claim.trim() || processing || (claimId == null && userRole != null && historyItems != null && userRole.maxStoredClaim < historyItems.length)}
                 onClick={claimId ? () => setConfirmAnalysis(true) : handleAnalyse}
               >
                 {processing ? "Analysing..." : "Analyse content"}{" "}

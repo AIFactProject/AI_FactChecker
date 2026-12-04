@@ -9,7 +9,7 @@ from fastapi import HTTPException
 
 
 
-ROOT_ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
+ROOT_ENV_PATH = Path(__file__).resolve().parent.parent.parent / ".env"
 load_dotenv(ROOT_ENV_PATH, override=False)
 
 DB_HOST = os.getenv("DB_HOST", "").strip()

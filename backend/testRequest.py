@@ -1,5 +1,5 @@
 import psycopg
-from userDB import connect_to_database, database_unavailable
+from user_database.userDB import connect_to_database, database_unavailable
 
 
 def testPostRequest(test: str):

@@ -3,8 +3,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from psycopg.rows import dict_row
 
-from userAuth import get_current_user
-from userDB import connect_to_database
+from user_database.userAuth import get_current_user
+from user_database.userDB import connect_to_database
+from api_log.logging import insert_api_log
 
 
 router = APIRouter(tags=["RoleFeatures"])
@@ -13,6 +14,7 @@ router = APIRouter(tags=["RoleFeatures"])
 @router.get("/getAnalysisRoles")
 def get_analysis_role():
     
+    insert_api_log("getAnalysisRoles", "Initiate", "API", None)
     try:
         with connect_to_database() as conn:
             with conn.cursor(row_factory=dict_row) as cursor:
@@ -59,6 +61,8 @@ def get_analysis_role():
 
     except Exception as e:
         print(e)
+        
+        insert_api_log("getAnalysisRoles", str(e), "ERROR", None)
         raise HTTPException(
             status_code=500,
             detail=f"Failed to retrieve roles: {str(e)}"
@@ -76,8 +80,8 @@ def purchase_analysis_role(
     
     try:
         user_id = str(current_user.id)
-
-        print(role)
+        
+        insert_api_log("purchaseAnalysisRole", "Initiate: " + str(role.roleId), "API", user_id)
 
         with connect_to_database() as conn:
             with conn.cursor() as cursor:
@@ -108,8 +112,7 @@ def purchase_analysis_role(
 
                 return
     except Exception as e:
-
-
+        insert_api_log("purchaseAnalysisRole", str(e), "ERROR", user_id)
         print(e)
         raise HTTPException(
             status_code=500,

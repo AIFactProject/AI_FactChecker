@@ -19,7 +19,8 @@ export interface HistoryItem extends ClaimHistoryItem  {
 }
 
 export interface ClaimItem {
-    article: string
+    article: string;
+    analysisFieldId: string;
 }
 
 export interface ClaimResultEvidence {

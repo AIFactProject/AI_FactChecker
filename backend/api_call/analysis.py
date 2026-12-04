@@ -6,12 +6,14 @@ from typing import Optional
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from userAuth import get_current_user
-from userDB import connect_to_database
-from encryption import encryption, decryption
-from user import get_or_create_user_key
+from user_database.userAuth import get_current_user
+from user_database.userDB import connect_to_database
+from common.encryption import encryption, decryption
+from api_call.user import get_or_create_user_key
 
-from analysisWorker import process_analysis
+from background_tasks.analysisWorker import process_analysis
+
+from api_log.logging import insert_api_log
 
 
 router = APIRouter(tags=["Analysis"])
@@ -132,6 +134,8 @@ def submit_claim(
 
     article = request.claim.strip()
 
+    insert_api_log("submitClaim", "Initiate", "API", user_id)
+
     if not article:
         raise HTTPException(
             status_code=400,
@@ -186,7 +190,7 @@ def submit_claim(
                     """,
                     (
                         user_id,
-                        request.field_id,
+                        uuid.UUID(str(request.field_id)),
                         encrypted_article,
                         encrypted_brief,
                     ),
@@ -233,6 +237,8 @@ def submit_claim(
                         "Pending",
                     ),
                 )
+        
+        insert_api_log("submitClaim", "Start Background: " + str(input_claim_id), "API", user_id)
 
         # Start Background Processing
         background_tasks.add_task(
@@ -255,7 +261,8 @@ def submit_claim(
 
     except Exception as error:
         print(f"Submit claim error: {error}")
-
+        
+        insert_api_log("submitClaim", str(error), "ERROR", user_id)
         raise HTTPException(
             status_code=500,
             detail="Unable to submit the claim."
@@ -269,6 +276,7 @@ def get_analysis_status(
 ):
 
     user_id = get_user_id(current_user)
+    insert_api_log("getAnalysisStatus", "Initiate: " + str(analysis_id), "API", user_id)
 
     try:
         with connect_to_database() as conn:
@@ -311,7 +319,8 @@ def get_analysis_status(
 
     except Exception as error:
         print(f"Get analysis status error: {error}")
-
+        
+        insert_api_log("getAnalysisStatus", str(error), "ERROR", user_id)
         raise HTTPException(
             status_code=500,
             detail="Unable to retrieve analysis status."
@@ -324,6 +333,7 @@ def get_analysis(
 ):
     
     user_id = get_user_id(current_user)
+    insert_api_log("getAnalysis", "Initiate: " + str(analysis_id), "API", user_id)
 
     try:
         # Retrieve the encrypted user key.
@@ -471,6 +481,7 @@ def get_analysis(
     except Exception as error:
         print(f"Get analysis error: {error}")
 
+        insert_api_log("getAnalysis", str(error), "ERROR", user_id)
         raise HTTPException(
             status_code=500,
             detail="Unable to retrieve analysis."
