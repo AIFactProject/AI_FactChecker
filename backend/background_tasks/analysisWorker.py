@@ -3,8 +3,9 @@ import random
 import re
 import time
 
-from userDB import connect_to_database
-from encryption import encryption, decryption
+from user_database.userDB import connect_to_database
+from common.encryption import encryption, decryption
+from api_log.logging import insert_api_log
 
 
 # -----------------------------------------
@@ -317,6 +318,7 @@ def process_analysis(
 
     try:
 
+        insert_api_log("process_analysis", "Initiate: " + str(input_claim_id), "BACKGROUND", None)
         # -----------------------------------------
         # Stage 1: Processing Claim
         # -----------------------------------------
@@ -375,6 +377,7 @@ def process_analysis(
             "Completed",
         )
 
+        insert_api_log("process_analysis", "COMPLETED: " + str(input_claim_id), "BACKGROUND", None)
     except Exception as error:
 
         print(
@@ -382,6 +385,7 @@ def process_analysis(
             f"InputClaim {input_claim_id}: {error}"
         )
 
+        insert_api_log("process_analysis", str(error) + ": " + str(input_claim_id), "BACKGROUND ERROR", None)
         try:
             update_analysis_status(
                 input_claim_id,

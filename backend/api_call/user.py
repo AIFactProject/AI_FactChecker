@@ -2,10 +2,11 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg.rows import dict_row
-from encryption import generateUserKey
+from common.encryption import generateUserKey
 
-from userAuth import get_current_user, removeUser
-from userDB import connect_to_database
+from user_database.userAuth import get_current_user, removeUser
+from user_database.userDB import connect_to_database
+from api_log.logging import insert_api_log
 
 router = APIRouter(tags=["User"])
 
@@ -180,6 +181,7 @@ def get_user_role(
     try:
         user_id = str(current_user.id)
 
+        insert_api_log("getUserRole", "Initiate", "API", user_id)
         with connect_to_database() as conn:
             with conn.cursor() as cursor:
 
@@ -230,6 +232,7 @@ def get_user_role(
                 }
 
     except Exception as e:
+        insert_api_log("getUserRole", str(e), "ERROR", user_id)
         raise HTTPException(
             status_code=500,
             detail=f"Failed to retrieve roles: {str(e)}"
@@ -242,6 +245,7 @@ def remove_user(
     try:
         user_id = str(current_user.id)
 
+        insert_api_log("removeUser", "Initiate", "API", user_id)
         removeUser(user_id)
 
         return {
@@ -251,6 +255,7 @@ def remove_user(
 
     except Exception as e:
         print(e)
+        insert_api_log("removeUser", str(e), "ERROR", user_id)
         raise HTTPException(
             status_code=500,
             detail=f"Failed to delete user account: {str(e)}"

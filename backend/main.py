@@ -3,16 +3,17 @@ import os
 import uvicorn
 from fastapi import Depends, FastAPI
 from testRequest import testPostRequest, testGetRequest
-from userAuth import get_current_user
-from user import get_or_create_user_role, get_or_create_user_key
+from user_database.userAuth import get_current_user
+from api_call.user import get_or_create_user_role, get_or_create_user_key
 
-from encryption import encryption, decryption
+from common.encryption import encryption, decryption
 from fastapi.middleware.cors import CORSMiddleware
 
-from analysis import router as analysis_router
-from result import router as result_router
-from roleFeature import router as role_router
-from user import router as user_router
+from api_call.analysis import router as analysis_router
+from api_call.result import router as result_router
+from api_call.roleFeature import router as role_router
+from api_call.user import router as user_router
+from api_call.analysisField import router as analysisField_router
 
 app = FastAPI(
     title="Mingence API",
@@ -49,6 +50,7 @@ app.include_router(analysis_router)
 app.include_router(result_router)
 app.include_router(role_router)
 app.include_router(user_router)
+app.include_router(analysisField_router)
 
 @app.get("/getUserInfo")
 def getUserInfo(current_user=Depends(get_current_user)):

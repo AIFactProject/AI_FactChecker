@@ -3,11 +3,12 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from userAuth import get_current_user
-from userDB import connect_to_database
-from encryption import decryption
-from user import get_or_create_user_key
-from analysis import delete_existing_claim
+from user_database.userAuth import get_current_user
+from user_database.userDB import connect_to_database
+from common.encryption import decryption
+from api_call.user import get_or_create_user_key
+from api_call.analysis import delete_existing_claim
+from api_log.logging import insert_api_log
 
 
 router = APIRouter(tags=["Result"])
@@ -36,6 +37,8 @@ def get_results(
     
     try:
         user_id = str(current_user.id)
+        
+        insert_api_log("getClaimHistory", "Initiate", "API", user_id)
         # Retrieve the encrypted user key.
         encrypted_key = get_or_create_user_key(current_user)
 
@@ -94,6 +97,8 @@ def get_results(
                 }
 
     except Exception as e:
+        
+        insert_api_log("getClaimHistory", str(e), "ERROR", user_id)
         raise HTTPException(
             status_code=500,
             detail=f"Failed to retrieve results: {str(e)}"
@@ -110,6 +115,7 @@ def get_results(
     
     try:
         user_id = str(current_user.id)
+        insert_api_log("removeClaim", "Initiate: " + str(analysis.analysis_id), "API", user_id)
                 
         with connect_to_database() as conn:
             with conn.cursor() as cursor:
@@ -122,6 +128,8 @@ def get_results(
                 return
 
     except Exception as e:
+        
+        insert_api_log("removeClaim", str(e), "ERROR", user_id)
         raise HTTPException(
             status_code=500,
             detail=f"Failed to retrieve results: {str(e)}"
@@ -137,6 +145,7 @@ def get_analysis(
     try:
         user_id = str(current_user.id)
 
+        insert_api_log("getClaimArticle", "Initiate: " + str(analysis_id), "API", user_id)
         # Retrieve the encrypted user key.
         encrypted_key = get_or_create_user_key(current_user)
 
@@ -147,7 +156,8 @@ def get_analysis(
                 cursor.execute(
                     """
                     SELECT
-                        ic.article
+                        ic.article,
+                        ic.field_id
                     FROM public.input_claim ic
                     WHERE ic.id = %s
                       AND ic.user_id = %s
@@ -176,6 +186,7 @@ def get_analysis(
                 
                 return {
                     "article": article,
+                    "analysisFieldId": str(analysis[1])
                 }
 
     except HTTPException:
@@ -184,6 +195,7 @@ def get_analysis(
     except Exception as error:
         print(f"Get claim article error: {error}")
 
+        insert_api_log("getClaimArticle", str(error), "ERROR", user_id)
         raise HTTPException(
             status_code=500,
             detail="Unable to retrieve article."
@@ -199,6 +211,7 @@ def get_analysis(
     try:
         user_id = str(current_user.id)
 
+        insert_api_log("getClaimResult", "Initiate: " + str(claim_id), "API", user_id)
         # Retrieve the encrypted user key.
         encrypted_key = get_or_create_user_key(current_user)
 
@@ -432,6 +445,7 @@ def get_analysis(
     except Exception as error:
         print(f"Get claim result error: {error}")
 
+        insert_api_log("getClaimResult", str(error), "ERROR", user_id)
         raise HTTPException(
             status_code=500,
             detail="Unable to retrieve claim result."
