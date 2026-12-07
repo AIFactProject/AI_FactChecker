@@ -1,7 +1,7 @@
 
 import { apiGet, apiPost } from "./api";
 import { getAccessToken } from "../supabase/supabaseAuth";
-import type { SubmitClaimRequest, SubmitClaimResponse, AnalysisResponse, AnalysisStatusResponse } from "../../models/analysisModel"
+import type { SubmitClaimRequest, SubmitClaimResponse, AnalysisResponse, AnalysisStatusResponse, ArticleExtraction } from "../../models/analysisModel"
 
 export async function submitClaim(
     request: SubmitClaimRequest
@@ -40,6 +40,21 @@ export async function getAnalysis(
 
     return apiGet<AnalysisResponse>(
         `/getAnalysis/${encodeURIComponent(analysisId)}`,
+        accessToken
+    );
+}
+
+export async function articleClaim(
+    requestUrl: string
+): Promise<ArticleExtraction> {
+
+    const accessToken = await getAccessToken();
+
+    return apiPost<ArticleExtraction>(
+        "/articleClaim",
+        {
+            url: requestUrl,
+        },
         accessToken
     );
 }

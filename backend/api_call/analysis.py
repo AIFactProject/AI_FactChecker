@@ -4,7 +4,7 @@ import uuid
 from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, HttpUrl
 
 from user_database.userAuth import get_current_user
 from user_database.userDB import connect_to_database
@@ -14,6 +14,8 @@ from api_call.user import get_or_create_user_key
 from background_tasks.analysisWorker import process_analysis
 
 from api_log.logging import insert_api_log
+
+from article_url_claim.articleUrlClaim import extract_article
 
 
 router = APIRouter(tags=["Analysis"])
@@ -485,4 +487,36 @@ def get_analysis(
         raise HTTPException(
             status_code=500,
             detail="Unable to retrieve analysis."
+        )
+
+
+class ArticleRequest(BaseModel):
+    url: HttpUrl
+
+@router.post("/articleClaim")
+def article_claim(
+    request: ArticleRequest,
+    current_user=Depends(get_current_user),
+):
+
+    user_id = get_user_id(current_user)
+
+    insert_api_log("articleClaim", "Initiate: " + str(request.url), "API", user_id)
+
+    try:
+
+        claim = extract_article(request.url, user_id)
+        return {
+            "claim": claim
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        
+        insert_api_log("articleClaim", str(error), "ERROR", user_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to extract the article."
         )
