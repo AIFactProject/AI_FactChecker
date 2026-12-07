@@ -6,7 +6,6 @@ cryptography
 pydantic
 supabase
 google-genai
-trafilatura
 cohere
 huggingface-hub
 requests

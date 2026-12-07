@@ -112,14 +112,38 @@ MOCK_VITAMIN_D_CHUNKS: List[EvidenceChunk] = [
 ]
 
 
+MOCK_FALLBACK_CHUNKS = [
+    EvidenceChunk(
+        chunk_id="pmid_31137991_fallback",
+        text=(
+            "In a randomized, double-masked, placebo-controlled crossover study of 34 healthy volunteers, "
+            "consuming 32 oz of caffeinated energy drinks containing caffeine and taurine significantly "
+            "prolonged the QTc interval and increased systolic and diastolic blood pressure, indicating "
+            "elevated risk of cardiac arrhythmias, though acute myocardial infarction in healthy adults "
+            "remains rare and typically involves excessive intake or underlying cardiovascular conditions."
+        ),
+        source_org="PubMed / JAHA",
+        url="https://pubmed.ncbi.nlm.nih.gov/31137991/",
+        pub_date="2019-05",
+        study_type="Randomized Controlled Trial",
+        hybrid_score=0.87,
+    )
+]
+
+
 def mock_retrieve_evidence(
     claim: str,
     entities: Optional[List[str]] = None,
     top_k: int = 25,
-) -> List[EvidenceChunk]:
+    use_web_fallback: bool = False,
+):
     """
-    Simulates Person 1's hybrid retriever so Person 2 can build and test independently.
-    When Person 1 finishes Part 1, swap this function call with Person 1's real retriever.
+    Simulates Person 1's hybrid retriever plus live web/PubMed fallback.
+    When Person 1 finishes Part 1, swap this function with their real retriever.
     """
-    print(f"[Mock Retriever] Searching for claim: '{claim}' | Entities: {entities}")
+    mode = "LIVE WEB/PUBMED FALLBACK" if use_web_fallback else "LOCAL VECTOR DB"
+    print(f"[Mock Retriever | {mode}] Query: '{claim}' | Entities: {entities}")
+
+    if use_web_fallback:
+        return (MOCK_FALLBACK_CHUNKS + MOCK_VITAMIN_D_CHUNKS)[:top_k]
     return MOCK_VITAMIN_D_CHUNKS[:top_k]
