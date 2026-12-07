@@ -43,3 +43,7 @@ export interface AnalysisResponse {
     trustScore: number | null;
     points: AnalysisPoint[];
 }
+
+export interface ArticleExtraction{
+    claim: string;
+}
