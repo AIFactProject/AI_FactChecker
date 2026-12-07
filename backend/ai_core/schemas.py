@@ -60,6 +60,10 @@ class VerificationOutput(BaseModel):
     citations: List[Citation] = Field(
         default_factory=list, description="List of verified source citations backing the explanations."
     )
+    citation_audit: Optional[CitationAudit] = Field(
+        default=None,
+        description="Deterministic citation verification metrics produced in Step 6.",
+    )
 
 #step2
 class BiomedicalEntities(BaseModel):
@@ -105,4 +109,25 @@ class ClaimExtractionResult(BaseModel):
     claims: List[AtomicClaim] = Field(
         default_factory=list,
         description="List of verifiable, check-worthy atomic claims (opinions and fluff excluded).",
+    )
+
+
+    #step6
+class CitationAudit(BaseModel):
+    """Deterministic post-processing audit of inline citations and sentence grounding."""
+    total_inline_tags: int = Field(..., description="Total [chunk_id] tags found in the explanation text.")
+    valid_inline_tags: int = Field(..., description="Number of tags matching a real Top-5 reranked chunk_id.")
+    hallucinated_tags: List[str] = Field(
+        default_factory=list,
+        description="Any [chunk_id] tags invented by the LLM that were stripped from the output.",
+    )
+    citation_precision: float = Field(
+        ..., ge=0.0, le=1.0, description="Ratio of valid inline tags to total inline tags."
+    )
+    avg_sentence_overlap: float = Field(
+        ..., ge=0.0, le=1.0, description="Average content-word and bigram overlap between cited sentences and their chunks."
+    )
+    flagged_sentences: List[str] = Field(
+        default_factory=list,
+        description="Cited sentences whose lexical overlap with their referenced chunk fell below threshold.",
     )

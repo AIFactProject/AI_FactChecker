@@ -6,7 +6,7 @@ from google.genai import types
 import time
 from google.genai import errors as genai_errors
 from pydantic import BaseModel, Field
-
+from citation_verifier import verify_citations
 from schemas import Citation, EvidenceChunk, VerificationOutput
 from mock_retriever import mock_retrieve_evidence
 from nlp_extractor import extract_claims_and_entities
@@ -325,15 +325,6 @@ STRICT INSTRUCTIONS:
 
     draft = LLMVerdictDraft.model_validate_json(response.text)
 
-    # Strip any hallucinated citation whose chunk_id was not in the Top 5 retrieved chunks
-    verified_citations = []
-    for cit in draft.citations:
-        if cit.chunk_id in valid_chunk_map:
-            real_chunk = valid_chunk_map[cit.chunk_id]
-            cit.source_org = real_chunk.source_org
-            cit.url = real_chunk.url
-            verified_citations.append(cit)
-
     # Assemble the full VerificationOutput contract using Step 4's calibrated ML scores
     output = VerificationOutput(
         claim=claim,
@@ -342,7 +333,15 @@ STRICT INSTRUCTIONS:
         nli_probabilities=nli_scores,
         general_summary=draft.general_summary,
         clinical_explanation=draft.clinical_explanation,
-        citations=verified_citations,
+        citations=draft.citations,
+    )
+
+    # Step 6 Deterministic Citation Guardrail
+    output = verify_citations(output=output, reranked_chunks=chunks, min_overlap=0.20)
+    print(
+        f"  Citation Audit | Precision: {output.citation_audit.citation_precision:.2f} | "
+        f"Avg Overlap: {output.citation_audit.avg_sentence_overlap:.2f} | "
+        f"Hallucinated Stripped: {len(output.citation_audit.hallucinated_tags)}"
     )
 
     return {"final_output": output}
