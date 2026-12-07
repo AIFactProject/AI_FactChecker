@@ -4,9 +4,9 @@ from typing import List
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
-import trafilatura
-
 from schemas import ClaimExtractionResult
+from html.parser import HTMLParser
+import urllib.request
 
 # Load GEMINI_API_KEY from ai_core/.env
 load_dotenv()
@@ -21,17 +21,51 @@ DOSAGE_PATTERN = re.compile(
 )
 
 
-def fetch_or_clean_text(user_input: str) -> str:
-    """If the user pastes a news URL, scrape the clean article body; otherwise clean raw text."""
+class SimpleHTMLTextExtractor(HTMLParser):
+    """Pure-Python HTML text extractor (avoids lxml DLL blocks on Windows)."""
+
+    def __init__(self):
+        super().__init__()
+        self._skip_tags = {"script", "style", "noscript", "header", "footer", "nav"}
+        self._skip_depth = 0
+        self._chunks = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() in self._skip_tags:
+            self._skip_depth += 1
+
+    def handle_endtag(self, tag):
+        if tag.lower() in self._skip_tags and self._skip_depth > 0:
+            self._skip_depth -= 1
+
+    def handle_data(self, data):
+        if self._skip_depth == 0:
+            text = data.strip()
+            if text:
+                self._chunks.append(text)
+
+    def get_text(self):
+        return " ".join(self._chunks)
+
+
+def fetch_or_clean_text(user_input: str):
+    """If the user pastes a news URL, fetch and strip HTML; otherwise clean raw text."""
     cleaned = user_input.strip()
     if cleaned.startswith(("http://", "https://")):
-        downloaded = trafilatura.fetch_url(cleaned)
-        if not downloaded:
-            raise ValueError(f"Could not fetch webpage content from URL: {cleaned}")
-        extracted = trafilatura.extract(downloaded, include_comments=False, include_tables=False)
+        req = urllib.request.Request(
+            cleaned,
+            headers={"User-Agent": "Mozilla/5.0"},
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            html_content = resp.read().decode("utf-8", errors="ignore")
+
+        parser = SimpleHTMLTextExtractor()
+        parser.feed(html_content)
+        extracted = re.sub(r"\s+", " ", parser.get_text()).strip()
         if not extracted:
-            raise ValueError("Webpage was fetched, but no main article text could be extracted.")
-        return extracted.strip()
+            raise ValueError("Webpage was fetched, but no readable text could be extracted.")
+        return extracted
+
     return re.sub(r"\s+", " ", cleaned)
 
 
