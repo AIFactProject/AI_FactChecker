@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 
 #step1
 class EvidenceChunk(BaseModel):
-    """Contract 1: What Person 1 (Data & Retrieval) hands to Person 2."""
+    """Contract 1: What Person 1 (Data & Retrieval) hands to Person 2 (AI Core)."""
     chunk_id: str = Field(..., description="Unique identifier for the text chunk (e.g., pmid_36070894_c1).")
     text: str = Field(..., description="The actual passage of evidence retrieved from the source.")
     source_org: str = Field(..., description="Publishing organization or database (e.g., PubMed, WHO, BMJ, JAMA).")
@@ -31,6 +31,7 @@ class RerankResult(BaseModel):
     )
 
 
+#step1
 class Citation(BaseModel):
     """Structured reference linking a claim explanation back to an exact EvidenceChunk."""
     chunk_id: str = Field(..., description="Must match a chunk_id from the retrieved EvidenceChunk list.")
@@ -58,9 +59,9 @@ class CitationAudit(BaseModel):
         default_factory=list,
         description="Cited sentences whose lexical overlap with their referenced chunk fell below threshold.",
     )
-#step6
 
 
+#step1
 class VerificationOutput(BaseModel):
     """Contract 2: What Person 2 (AI Core) hands to Person 3 (FastAPI / React UI)."""
     claim: str = Field(..., description="The atomic factual claim that was verified.")

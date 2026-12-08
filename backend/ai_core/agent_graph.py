@@ -312,8 +312,8 @@ STRICT INSTRUCTIONS:
 1. Base your assessment EXCLUSIVELY on the evidence chunks provided above. Do NOT introduce outside facts.
 2. Choose verdict from: "SUPPORTED", "REFUTED", "MISLEADING", or "INCONCLUSIVE".
    - Use the NLI probabilities and evidence content together. Use "MISLEADING" if the evidence partially relates to the topic but contradicts exaggerated or causal parts of the claim.
-3. Write `general_summary`: 2 to 3 clear, plain-language sentences for everyday citizens with no jargon.
-4. Write `clinical_explanation`: A detailed technical synthesis for researchers and journalists covering study designs, sample sizes, nuances, and limitations. Every factual statement MUST include an exact inline citation tag matching the provided IDs, such as [pmid_36070894_c1].
+3. Write `general_summary`: 2 to 3 clear, plain-language sentences for everyday citizens with no jargon. Only state facts explicitly present in the provided passage(s). Do NOT mention study designs, sample sizes, limitations, or general background advice unless those exact details appear in the retrieved text.
+4. Write `clinical_explanation`: A detailed technical synthesis for researchers and journalists covering study designs, sample sizes, nuances, and limitations. Every factual statement MUST include an exact inline citation tag matching the provided IDs, such as [pmid_36070894_c1]. Only state facts explicitly present in the provided passage(s). Do NOT mention study designs, sample sizes, limitations, or general background advice unless those exact details appear in the retrieved text.
 5. Populate `citations`: Include only chunks you actually cited. Copy `chunk_id`, `source_org`, and `url` verbatim from the chunks above, and include a short exact `quoted_passage` from that chunk.
 """
 
