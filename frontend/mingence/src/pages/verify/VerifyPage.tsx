@@ -17,6 +17,8 @@ import { getAnalysisFields } from "../../api/request/analysisFieldApi";
 import Tesseract from "tesseract.js";
 import type { ArticleExtraction } from "../../models/analysisModel";
 import { articleClaim } from "../../api/request/analysisApi";
+import { getRandomAds } from "../../common/Advertisment"
+import type { AdCreative } from "../../common/Advertisment"
 
 const STATUS_PROGRESS: Record<AnalysisStatus, number> = {
   "Pending": 5,
@@ -71,6 +73,8 @@ export function VerifyPage({
   const [extractionError, setExtractionError] = useState("");
   const [articleUrl, setArticleUrl] = useState("");
   const [isExtractingUrl, setIsExtractingUrl] = useState(false);
+  
+  const ads = getRandomAds(1)[0];
 
   const wordLimit = 3000;
 
@@ -438,13 +442,22 @@ export function VerifyPage({
               {userRole == null || userRole.analysisAds ? "ADVERTISEMENT" : "Analysis"}
               </span>
             <div className="loading-ad">
-                <img src={mingenceLogo} style={{ width: '80px', height: 'auto', display: 'block', margin: '0 auto' }}/>
+                <img src={ads.image} style={{ width: '80px', height: 'auto', display: 'block', margin: '0 auto' }}/>
               {(userRole == null || userRole.analysisAds) && (
                 <>
-                  <small>RESEARCH ESSENTIALS</small>
-                  <h2>Read critically. Research confidently.</h2>
-                  <p>A free guide to recognising trustworthy sources online.</p>
-                  <button>Explore the guide</button>
+                  <small>{ads.kicker}</small>
+                  <h3>{ads.title}</h3>
+                  <p>{ads.text}</p>
+                  <button onClick={() =>
+                      window.open(
+                        ads.url,
+                        "_blank",
+                        "noopener,noreferrer"
+                      )
+                    }>
+                    Learn more
+                  </button>
+                  <span className="ad-provider">{ads.reportedBy}</span>
                 </>
               )}
             </div>
