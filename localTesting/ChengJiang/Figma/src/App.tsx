@@ -1,6 +1,7 @@
 import { createClient, User } from "@supabase/supabase-js";
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import { projectId, publicAnonKey } from "../utils/supabase/info";
+import mingenceLogo from "./assets/mingence-logo.svg";
 
 type Page =
   | "home"
@@ -18,7 +19,32 @@ type Page =
   | "about"
   | "contact"
   | "privacy"
-  | "terms";
+  | "terms"
+  | "not-found";
+const knownPages: Page[] = [
+  "home",
+  "verify",
+  "results",
+  "pricing",
+  "login",
+  "register",
+  "forgot-password",
+  "reset-password",
+  "confirm-email",
+  "profile",
+  "payment",
+  "payment-success",
+  "about",
+  "contact",
+  "privacy",
+  "terms",
+  "not-found",
+];
+function pageFromLocation(): Page {
+  const requested = new URLSearchParams(window.location.search).get("page");
+  if (!requested) return "home";
+  return knownPages.includes(requested as Page) ? (requested as Page) : "not-found";
+}
 type PaidPlan = "Premium" | "Premium Plus";
 const supabase = createClient(`https://${projectId}.supabase.co`, publicAnonKey);
 type IconName =
@@ -151,11 +177,54 @@ function Icon({
 function Logo({ onClick }: { onClick?: () => void }) {
   return (
     <button className="logo" onClick={onClick} aria-label="Mingence home">
-      <span className="logo-mark">
-        <span>明</span>
-      </span>
+      <img className="logo-image" src={mingenceLogo} alt="" />
       <span className="logo-word">MINGENCE</span>
     </button>
+  );
+}
+
+function ConfirmationModal({
+  title,
+  message,
+  confirmLabel,
+  onConfirm,
+  onCancel,
+  danger = false,
+}: {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+  danger?: boolean;
+}) {
+  return (
+    <div className="confirmation-backdrop" role="presentation" onMouseDown={onCancel}>
+      <section
+        className="confirmation-modal"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirmation-title"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <span className={danger ? "modal-icon danger" : "modal-icon"}>
+          <Icon name={danger ? "x" : "shield"} size={22} />
+        </span>
+        <h2 id="confirmation-title">{title}</h2>
+        <p>{message}</p>
+        <div>
+          <button className="outline-btn" onClick={onCancel}>
+            Cancel
+          </button>
+          <button
+            className={danger ? "danger-btn modal-confirm" : "primary-btn"}
+            onClick={onConfirm}
+          >
+            {confirmLabel}
+          </button>
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -194,6 +263,9 @@ function Header({
           </button>
           <button className={page === "pricing" ? "active" : ""} onClick={() => go("pricing")}>
             Pricing
+          </button>
+          <button className={page === "verify" ? "active" : ""} onClick={() => go("verify")}>
+            Verify
           </button>
           <button className="mobile-account-link" onClick={() => go(user ? "profile" : "login")}>
             {user ? "Profile" : "Log in"}
@@ -382,18 +454,27 @@ function Home({ navigate }: { navigate: (p: Page) => void }) {
             </div>
             <div className="home-plan-grid">
               {plans.map((plan) => (
-                <article key={plan.name}>
+                <button
+                  className="home-plan-card"
+                  key={plan.name}
+                  onClick={() => navigate("pricing")}
+                >
                   <div>
                     <h3>{plan.name}</h3>
-                    <strong>
-                      {plan.price}
-                      <small>/month</small>
-                    </strong>
+                    {plan.name !== "Free" && (
+                      <strong>
+                        {plan.price}
+                        <small>/month</small>
+                      </strong>
+                    )}
                   </div>
                   <p>
                     {plan.features[0]} · {plan.features[1]}
                   </p>
-                </article>
+                  <span className="plan-card-arrow">
+                    View plan <Icon name="arrow" size={14} />
+                  </span>
+                </button>
               ))}
             </div>
             <button className="outline-btn view-pricing" onClick={() => navigate("pricing")}>
@@ -403,7 +484,9 @@ function Home({ navigate }: { navigate: (p: Page) => void }) {
 
           <section className="cta section">
             <div>
-              <span className="cta-mark">明</span>
+              <span className="cta-mark">
+                <img src={mingenceLogo} alt="" />
+              </span>
               <h2>
                 Make informed decisions
                 <br />
@@ -418,7 +501,7 @@ function Home({ navigate }: { navigate: (p: Page) => void }) {
         </main>
         <AdSidebar />
       </div>
-      <Footer navigate={navigate} />
+      <Footer navigate={navigate} landing />
     </>
   );
 }
@@ -515,6 +598,9 @@ function HistorySidebar({
   navigate: (p: Page) => void;
   active?: "new" | "result";
 }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [checks, setChecks] = useState([
     {
       id: "sea-level",
@@ -545,6 +631,10 @@ function HistorySidebar({
       day: "yesterday",
     },
   ]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setHistoryLoading(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, []);
   const renderChecks = (day: string) =>
     checks
       .filter((item) => item.day === day)
@@ -567,45 +657,94 @@ function HistorySidebar({
             className="history-delete"
             aria-label={`Delete ${item.title}`}
             title="Delete fact-check"
-            onClick={() => setChecks((current) => current.filter((check) => check.id !== item.id))}
+            onClick={() => setPendingDelete(item.id)}
           >
             <Icon name="x" size={13} />
           </button>
         </div>
       ));
+  const deleting = checks.find((item) => item.id === pendingDelete);
   return (
-    <aside className="history-panel">
-      <div className="history-title">
-        <span>Verification history</span>
-        <button onClick={() => navigate("verify")}>+</button>
-      </div>
-      <div className="history-search">
-        <Icon name="search" size={16} />
-        <input placeholder="Search history" />
-      </div>
-      <span className="history-date">TODAY</span>
-      {active === "new" && (
-        <div className="history-item active">
-          <div className="history-main">
-            <span className="status-dot gray" />
-            <span>
-              <strong>New verification</strong>
-              <small>Not yet analysed</small>
-            </span>
+    <>
+      <aside className={collapsed ? "history-panel collapsed" : "history-panel"}>
+        <div className="history-title">
+          {!collapsed && <span>Verification history</span>}
+          <div className="history-title-actions">
+            {!collapsed && (
+              <button aria-label="New verification" onClick={() => navigate("verify")}>
+                +
+              </button>
+            )}
+            <button
+              className="history-toggle"
+              aria-label={collapsed ? "Open verification history" : "Close verification history"}
+              onClick={() => setCollapsed((current) => !current)}
+            >
+              <Icon name="chevron" size={15} />
+            </button>
           </div>
         </div>
+        {!collapsed && (
+          <>
+            <div className="history-search">
+              <Icon name="search" size={16} />
+              <input placeholder="Search history" />
+            </div>
+            <span className="history-date">TODAY</span>
+            {active === "new" && (
+              <div className="history-item active">
+                <div className="history-main">
+                  <span className="status-dot gray" />
+                  <span>
+                    <strong>New verification</strong>
+                    <small>Not yet analysed</small>
+                  </span>
+                </div>
+              </div>
+            )}
+            {historyLoading ? (
+              <div className="history-loading" aria-label="Loading verification history">
+                {[0, 1, 2].map((item) => (
+                  <div className="history-skeleton" key={item}>
+                    <i />
+                    <span>
+                      <i />
+                      <i />
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <>
+                {renderChecks("today")}
+                <span className="history-date">YESTERDAY</span>
+                {renderChecks("yesterday")}
+              </>
+            )}
+            <div className="history-limit">
+              <strong>{checks.length} of 4 checks saved</strong>
+              <div>
+                <i />
+              </div>
+              <button onClick={() => navigate("pricing")}>Upgrade plan</button>
+            </div>
+          </>
+        )}
+      </aside>
+      {deleting && (
+        <ConfirmationModal
+          title="Delete this fact-check?"
+          message={`“${deleting.title}” will be removed from your verification history. This action cannot be undone.`}
+          confirmLabel="Delete fact-check"
+          danger
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => {
+            setChecks((current) => current.filter((check) => check.id !== deleting.id));
+            setPendingDelete(null);
+          }}
+        />
       )}
-      {renderChecks("today")}
-      <span className="history-date">YESTERDAY</span>
-      {renderChecks("yesterday")}
-      <div className="history-limit">
-        <strong>{checks.length} of 4 checks saved</strong>
-        <div>
-          <i />
-        </div>
-        <button onClick={() => navigate("pricing")}>Upgrade plan</button>
-      </div>
-    </aside>
+    </>
   );
 }
 
@@ -620,8 +759,14 @@ function Verify({
 }) {
   const [text, setText] = useState(initialClaim);
   const [urlOpen, setUrlOpen] = useState(false);
+  const [inputReady, setInputReady] = useState(false);
+  const [confirmAnalysis, setConfirmAnalysis] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setInputReady(true), 2000);
+    return () => window.clearTimeout(timer);
+  }, []);
   useEffect(() => {
     if (!processing) return;
     const id = window.setInterval(
@@ -687,14 +832,29 @@ function Verify({
               <span>or enter content below</span>
             </div>
             <div className="text-entry">
-              <label>Statement or claim</label>
+              <div className="text-entry-heading">
+                <label htmlFor="claim-input">Statement or claim</label>
+                <select defaultValue="Healthcare" aria-label="Claim category">
+                  <option>Healthcare</option>
+                  <option>Others</option>
+                </select>
+              </div>
               <textarea
+                id="claim-input"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
+                disabled={!inputReady}
                 maxLength={600}
                 placeholder="e.g. Global sea levels have risen by more than 20 cm since 1900."
               />
-              <span>{text.length} / 600</span>
+              {!inputReady ? (
+                <div className="claim-input-loading">
+                  <i />
+                  <span>Loading analysis...</span>
+                </div>
+              ) : (
+                <span>{text.length} / 600</span>
+              )}
             </div>
             <div className="verify-footer">
               <p>
@@ -702,11 +862,8 @@ function Verify({
               </p>
               <button
                 className="primary-btn"
-                disabled={!text.trim() || processing}
-                onClick={() => {
-                  setProgress(5);
-                  setProcessing(true);
-                }}
+                disabled={!inputReady || !text.trim() || processing}
+                onClick={() => setConfirmAnalysis(true)}
               >
                 {processing ? "Analysing..." : "Analyse content"}{" "}
                 {!processing && <Icon name="arrow" size={18} />}
@@ -726,6 +883,19 @@ function Verify({
         </div>
       </section>
       <AdSidebar compact />
+      {confirmAnalysis && (
+        <ConfirmationModal
+          title="Analyse this claim?"
+          message="It will remove any existing analysis of the current claim."
+          confirmLabel="Continue analysis"
+          onCancel={() => setConfirmAnalysis(false)}
+          onConfirm={() => {
+            setConfirmAnalysis(false);
+            setProgress(5);
+            setProcessing(true);
+          }}
+        />
+      )}
       {processing && (
         <div className="loading-overlay">
           <div className="loading-dialog">
@@ -791,9 +961,6 @@ function Results({ navigate, onEdit }: { navigate: (p: Page) => void; onEdit: ()
           <div className="toolbar-actions">
             <button className="outline-icon" onClick={onEdit}>
               <Icon name="document" size={16} /> Edit
-            </button>
-            <button className="outline-icon">
-              <Icon name="external" size={16} /> Share
             </button>
           </div>
         </div>
@@ -1132,7 +1299,9 @@ function Auth({ mode, navigate }: { mode: "login" | "register"; navigate: (p: Pa
         <Logo onClick={() => navigate("home")} />
         <div>
           <div className="auth-art">
-            <span>明</span>
+            <span>
+              <img src={mingenceLogo} alt="" />
+            </span>
             <i className="ring r1" />
             <i className="ring r2" />
             <i className="dot d1" />
@@ -1380,7 +1549,7 @@ function Profile({ user, navigate }: { user: User | null; navigate: (p: Page) =>
     setMessage(error?.message ?? "Password updated successfully.");
     if (!error) e.currentTarget.reset();
   };
-  const softDelete = async () => {
+  const deleteAccount = async () => {
     const { data } = await supabase.auth.getSession();
     const response = await fetch(
       `https://${projectId}.supabase.co/functions/v1/make-server-3aca330f/account`,
@@ -1451,8 +1620,8 @@ function Profile({ user, navigate }: { user: User | null; navigate: (p: Page) =>
           <section className="settings-card danger-card">
             <h2>Delete account</h2>
             <p>
-              Soft deletion anonymises your display name and email with non-reversible hashes,
-              disables access and retains only the record needed for integrity.
+              Deleting your account removes your access and personal account details. This action
+              cannot be undone.
             </p>
             {!confirmDelete ? (
               <button className="danger-btn" onClick={() => setConfirmDelete(true)}>
@@ -1461,8 +1630,8 @@ function Profile({ user, navigate }: { user: User | null; navigate: (p: Page) =>
             ) : (
               <div className="delete-confirm">
                 <strong>This cannot be undone. Continue?</strong>
-                <button className="danger-btn" onClick={softDelete}>
-                  Yes, anonymise my account
+                <button className="danger-btn" onClick={deleteAccount}>
+                  Yes, delete my account
                 </button>
                 <button onClick={() => setConfirmDelete(false)}>Cancel</button>
               </div>
@@ -1550,8 +1719,8 @@ function InfoPage({ page, navigate }: { page: Page; navigate: (p: Page) => void 
         </p>
         <h2>Account deletion</h2>
         <p>
-          Soft-deleted accounts have identifying details replaced with non-reversible hashes and can
-          no longer be accessed.
+          Deleted accounts can no longer be accessed, and identifying account details are removed
+          from normal use.
         </p>
         <h2>Student project notice</h2>
         <p>
@@ -1672,9 +1841,32 @@ function PaymentSuccess({ plan, navigate }: { plan: PaidPlan; navigate: (p: Page
   );
 }
 
-function Footer({ navigate }: { navigate: (p: Page) => void }) {
+function NotFound({ navigate }: { navigate: (p: Page) => void }) {
   return (
-    <footer>
+    <main className="not-found-page">
+      <div>
+        <span>404</span>
+        <h1>This page could not be verified.</h1>
+        <p>
+          The page may have moved, the address may be incomplete, or the link may no longer be
+          available.
+        </p>
+        <div>
+          <button className="primary-btn" onClick={() => navigate("home")}>
+            Return home <Icon name="arrow" size={17} />
+          </button>
+          <button className="outline-btn" onClick={() => navigate("verify")}>
+            Verify a claim
+          </button>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function Footer({ navigate, landing = false }: { navigate: (p: Page) => void; landing?: boolean }) {
+  return (
+    <footer className={landing ? "home-footer" : ""}>
       <div className="footer-inner">
         <div>
           <Logo onClick={() => navigate("home")} />
@@ -1711,8 +1903,8 @@ function Footer({ navigate }: { navigate: (p: Page) => void }) {
 }
 
 export default function App() {
-  const initialPage = new URLSearchParams(window.location.search).get("page") as Page | null;
-  const [page, setPage] = useState<Page>(initialPage ?? "home");
+  const initialPage = pageFromLocation();
+  const [page, setPage] = useState<Page>(initialPage);
   const [claim, setClaim] = useState("");
   const [user, setUser] = useState<User | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<PaidPlan>("Premium");
@@ -1740,8 +1932,7 @@ export default function App() {
       }
     });
     const onPopState = () => {
-      const next = new URLSearchParams(window.location.search).get("page") as Page | null;
-      setPage(next ?? "home");
+      setPage(pageFromLocation());
     };
     window.addEventListener("popstate", onPopState);
     return () => {
@@ -1806,6 +1997,7 @@ export default function App() {
       )}
       {page === "payment" && <Payment plan={selectedPlan} navigate={navigate} />}
       {page === "payment-success" && <PaymentSuccess plan={selectedPlan} navigate={navigate} />}
+      {page === "not-found" && <NotFound navigate={navigate} />}
     </div>
   );
 }
