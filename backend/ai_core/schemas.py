@@ -39,6 +39,28 @@ class Citation(BaseModel):
     quoted_passage: str = Field(..., description="Short, exact supporting quote from the chunk.")
 
 
+#step6
+class CitationAudit(BaseModel):
+    """Deterministic post-processing audit of inline citations and sentence grounding."""
+    total_inline_tags: int = Field(..., description="Total [chunk_id] tags found in the explanation text.")
+    valid_inline_tags: int = Field(..., description="Number of tags matching a real Top-5 reranked chunk_id.")
+    hallucinated_tags: List[str] = Field(
+        default_factory=list,
+        description="Any [chunk_id] tags invented by the LLM that were stripped from the output.",
+    )
+    citation_precision: float = Field(
+        ..., ge=0.0, le=1.0, description="Ratio of valid inline tags to total inline tags."
+    )
+    avg_sentence_overlap: float = Field(
+        ..., ge=0.0, le=1.0, description="Average content-word and bigram overlap between cited sentences and their chunks."
+    )
+    flagged_sentences: List[str] = Field(
+        default_factory=list,
+        description="Cited sentences whose lexical overlap with their referenced chunk fell below threshold.",
+    )
+#step6
+
+
 class VerificationOutput(BaseModel):
     """Contract 2: What Person 2 (AI Core) hands to Person 3 (FastAPI / React UI)."""
     claim: str = Field(..., description="The atomic factual claim that was verified.")
@@ -112,22 +134,3 @@ class ClaimExtractionResult(BaseModel):
     )
 
 
-    #step6
-class CitationAudit(BaseModel):
-    """Deterministic post-processing audit of inline citations and sentence grounding."""
-    total_inline_tags: int = Field(..., description="Total [chunk_id] tags found in the explanation text.")
-    valid_inline_tags: int = Field(..., description="Number of tags matching a real Top-5 reranked chunk_id.")
-    hallucinated_tags: List[str] = Field(
-        default_factory=list,
-        description="Any [chunk_id] tags invented by the LLM that were stripped from the output.",
-    )
-    citation_precision: float = Field(
-        ..., ge=0.0, le=1.0, description="Ratio of valid inline tags to total inline tags."
-    )
-    avg_sentence_overlap: float = Field(
-        ..., ge=0.0, le=1.0, description="Average content-word and bigram overlap between cited sentences and their chunks."
-    )
-    flagged_sentences: List[str] = Field(
-        default_factory=list,
-        description="Cited sentences whose lexical overlap with their referenced chunk fell below threshold.",
-    )
