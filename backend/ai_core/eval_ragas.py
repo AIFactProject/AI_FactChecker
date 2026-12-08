@@ -34,7 +34,7 @@ SCIFACT_COUNT = 30
 RANDOM_SEED = 42
 
 # Pause between API-heavy claims to stay comfortably inside free-tier rate limits
-SLEEP_BETWEEN_CLAIMS_SEC = 4.0
+SLEEP_BETWEEN_CLAIMS_SEC = 8.0
 MAX_RETRIES = 4
 
 # Flip to True once Person 1's live Qdrant retriever is merged into the monorepo
