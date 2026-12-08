@@ -93,12 +93,12 @@ export function AuthPage({ mode, navigate }: { mode: "login" | "register"; navig
             </div>
           ) : (
             <form onSubmit={submit}>
-              <button type="button" className="google-btn" onClick={google}>
+              {/* <button type="button" className="google-btn" onClick={google}>
                 <Icon name="google" size={20} /> Continue with Google
               </button>
               <div className="or">
                 <span>or continue with email</span>
-              </div>
+              </div> */}
               {mode === "register" && (
                 <label>
                   Display name
