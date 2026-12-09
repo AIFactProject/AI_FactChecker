@@ -1,6 +1,53 @@
 from typing import Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
+#step2
+class BiomedicalEntities(BaseModel):
+    """Structured entities extracted from a factual claim for Person 1's retriever."""
+    diseases: List[str] = Field(
+        default_factory=list,
+        description="Diseases, symptoms, or medical conditions (e.g., 'COVID-19', 'lactose intolerance', 'hypertension').",
+    )
+    drugs_or_chemicals: List[str] = Field(
+        default_factory=list,
+        description="Drugs, supplements, foods, or biological interventions (e.g., 'Vitamin D', 'raw milk', 'garlic extract').",
+    )
+    dosages: List[str] = Field(
+        default_factory=list,
+        description="Specific doses, quantities, or durations (e.g., '4,000 IU/day', '1,000 mg', '48 hours').",
+    )
+    populations: List[str] = Field(
+        default_factory=list,
+        description="Target demographic or patient group (e.g., 'elderly adults', 'pregnant women', 'children').",
+    )
+
+    def to_search_list(self) -> List[str]:
+        """Flattens all extracted entities into a single list for Person 1's retriever."""
+        return list(dict.fromkeys(self.diseases + self.drugs_or_chemicals + self.dosages + self.populations))
+
+
+class AtomicClaim(BaseModel):
+    """A single, standalone, verifiable factual claim decomposed from an article."""
+    original_sentence: str = Field(..., description="The exact source sentence from the article.")
+    atomic_claim: str = Field(
+        ...,
+        description="A self-contained factual assertion with all pronouns (it/they/this) resolved.",
+    )
+    check_worthy: bool = Field(
+        ..., description="True if the claim makes a verifiable factual assertion; False if it is pure opinion."
+    )
+    entities: BiomedicalEntities = Field(..., description="Structured medical/domain entities in this claim.")
+
+
+class ClaimExtractionResult(BaseModel):
+    """Output of Step 2: all check-worthy atomic claims extracted from the user's input."""
+    total_sentences_analyzed: int = Field(..., description="Total sentences processed from the input text.")
+    claims: List[AtomicClaim] = Field(
+        default_factory=list,
+        description="List of verifiable, check-worthy atomic claims (opinions and fluff excluded).",
+    )
+
+    
 #step1
 class EvidenceChunk(BaseModel):
     """Contract 1: What Person 1 (Data & Retrieval) hands to Person 2 (AI Core)."""
@@ -86,52 +133,6 @@ class VerificationOutput(BaseModel):
     citation_audit: Optional[CitationAudit] = Field(
         default=None,
         description="Deterministic citation verification metrics produced in Step 6.",
-    )
-
-#step2
-class BiomedicalEntities(BaseModel):
-    """Structured entities extracted from a factual claim for Person 1's retriever."""
-    diseases: List[str] = Field(
-        default_factory=list,
-        description="Diseases, symptoms, or medical conditions (e.g., 'COVID-19', 'lactose intolerance', 'hypertension').",
-    )
-    drugs_or_chemicals: List[str] = Field(
-        default_factory=list,
-        description="Drugs, supplements, foods, or biological interventions (e.g., 'Vitamin D', 'raw milk', 'garlic extract').",
-    )
-    dosages: List[str] = Field(
-        default_factory=list,
-        description="Specific doses, quantities, or durations (e.g., '4,000 IU/day', '1,000 mg', '48 hours').",
-    )
-    populations: List[str] = Field(
-        default_factory=list,
-        description="Target demographic or patient group (e.g., 'elderly adults', 'pregnant women', 'children').",
-    )
-
-    def to_search_list(self) -> List[str]:
-        """Flattens all extracted entities into a single list for Person 1's retriever."""
-        return list(dict.fromkeys(self.diseases + self.drugs_or_chemicals + self.dosages + self.populations))
-
-
-class AtomicClaim(BaseModel):
-    """A single, standalone, verifiable factual claim decomposed from an article."""
-    original_sentence: str = Field(..., description="The exact source sentence from the article.")
-    atomic_claim: str = Field(
-        ...,
-        description="A self-contained factual assertion with all pronouns (it/they/this) resolved.",
-    )
-    check_worthy: bool = Field(
-        ..., description="True if the claim makes a verifiable factual assertion; False if it is pure opinion."
-    )
-    entities: BiomedicalEntities = Field(..., description="Structured medical/domain entities in this claim.")
-
-
-class ClaimExtractionResult(BaseModel):
-    """Output of Step 2: all check-worthy atomic claims extracted from the user's input."""
-    total_sentences_analyzed: int = Field(..., description="Total sentences processed from the input text.")
-    claims: List[AtomicClaim] = Field(
-        default_factory=list,
-        description="List of verifiable, check-worthy atomic claims (opinions and fluff excluded).",
     )
 
 
