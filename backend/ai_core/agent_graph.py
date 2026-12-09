@@ -6,14 +6,45 @@ from google.genai import types
 import time
 from google.genai import errors as genai_errors
 from pydantic import BaseModel, Field
-from citation_verifier import verify_citations
-from schemas import Citation, EvidenceChunk, VerificationOutput
-from mock_retriever import mock_retrieve_evidence
-from nlp_extractor import extract_claims_and_entities
-from reranker import EvidenceReranker
-from stance_classifier import predict_stance
+from .citation_verifier import verify_citations
+from .schemas import Citation, EvidenceChunk, VerificationOutput
+from .mock_retriever import mock_retrieve_evidence
+from .nlp_extractor import extract_claims_and_entities
+from .reranker import EvidenceReranker
+from .stance_classifier import predict_stance
 
-load_dotenv()
+from pathlib import Path
+from dotenv import load_dotenv
+
+
+USE_MOCK_RETRIEVER = os.getenv("USE_MOCK_RETRIEVER", "true").lower() == "true"
+
+
+def call_retriever(claim: str, entities: List[str], top_k: int = 25, use_web_fallback: bool = False):
+    """
+    Central retriever bridge.
+    Set USE_MOCK_RETRIEVER=false once Person 1 merges Part 1 into the monorepo.
+    """
+    if USE_MOCK_RETRIEVER:
+        return mock_retrieve_evidence(
+            claim=claim,
+            entities=entities,
+            top_k=top_k,
+            use_web_fallback=use_web_fallback,
+        )
+
+    # Person 1 hookup (update this import path once Person 1 merges their branch)
+    from retrieval.retriever import retrieve_evidence
+    return retrieve_evidence(
+        claim=claim,
+        entities=entities,
+        top_k=top_k,
+        use_web_fallback=use_web_fallback,
+    )
+
+
+# Loads backend/ai_core/.env locally; on Render, OS env vars take precedence automatically
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 FALLBACK_GEMINI_MODEL = os.getenv("FALLBACK_GEMINI_MODEL", "gemini-3.6-flash")
@@ -159,7 +190,7 @@ def retrieve_node(state: GraphState):
     attempt = state.get("rewrite_count", 0) + 1
     print(f"\n[Node 2: retrieve_node] Attempt #{attempt} | Fallback={state['use_web_fallback']}")
 
-    chunks = mock_retrieve_evidence(
+    chunks = call_retriever(
         claim=state["search_query"],
         entities=state["entities"],
         top_k=25,

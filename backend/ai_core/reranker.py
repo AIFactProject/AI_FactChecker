@@ -2,9 +2,13 @@ import os
 from typing import List
 import cohere
 from dotenv import load_dotenv
-from schemas import EvidenceChunk, RerankResult
+from .schemas import EvidenceChunk, RerankResult
 
-load_dotenv()
+from pathlib import Path
+from dotenv import load_dotenv
+
+# Loads backend/ai_core/.env locally; on Render, OS env vars take precedence automatically
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 DEFAULT_RERANKER_MODEL = "rerank-v3.5"
 

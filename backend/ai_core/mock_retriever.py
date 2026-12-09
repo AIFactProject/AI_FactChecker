@@ -1,5 +1,5 @@
 from typing import List, Optional
-from schemas import EvidenceChunk
+from .schemas import EvidenceChunk
 
 MOCK_VITAMIN_D_CHUNKS: List[EvidenceChunk] = [
     EvidenceChunk(
