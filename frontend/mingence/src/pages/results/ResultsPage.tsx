@@ -131,11 +131,18 @@ export function ResultsPage({
     return (
         <article className="evidence-card">
             <div>
-                <strong>{articleReference}</strong>
-                <Icon name="external" size={15} />
+                <strong>{source}</strong>
+                <a
+                    href={articleReference}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Open article source"
+                >
+                    <Icon name="external" size={15} />
+                </a>
             </div>
 
-            <span>{source}</span>
+            <span>{articleReference}</span>
 
             <p>“{text}”</p>
         </article>

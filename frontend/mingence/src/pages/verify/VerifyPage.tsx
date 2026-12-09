@@ -439,10 +439,10 @@ export function VerifyPage({
             <span className="ad-label">
               {userRole == null || userRole.analysisAds ? "ADVERTISEMENT" : "Analysis"}
               </span>
+              {(userRole == null || userRole.analysisAds) && (
             <div className="loading-ad">
                 <img src={ads.image} style={{ width: '80px', height: 'auto', display: 'block', margin: '0 auto' }}/>
-              {(userRole == null || userRole.analysisAds) && (
-                <>
+                
                   <small>{ads.kicker}</small>
                   <h3>{ads.title}</h3>
                   <p>{ads.text}</p>
@@ -456,9 +456,9 @@ export function VerifyPage({
                     Learn more
                   </button>
                   <span className="ad-provider">{ads.reportedBy}</span>
-                </>
-              )}
-            </div>
+                
+              </div>
+            )}
             <div className="processing">
               <div className="processing-top">
                 <span>

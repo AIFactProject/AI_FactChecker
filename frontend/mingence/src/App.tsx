@@ -103,11 +103,8 @@ export default function App() {
             }
 
             const response = await getUserRole();
-            console.log(response == null ? "null" : response)
             if (active) {
                 setRole(response.role);
-                
-                console.log("2: " + response == null ? "null" : response)
             }
 
         } catch (error) {
@@ -142,6 +139,12 @@ export default function App() {
         }
 
         const params = new URLSearchParams();
+
+        if (target == "login")
+        {
+            setHistoryItems(null);
+            setClaimCount(null);
+        }
 
         if (target !== "home") {
             params.set("page", target);
