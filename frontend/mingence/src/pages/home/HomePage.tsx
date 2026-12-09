@@ -74,7 +74,7 @@ export function HomePage({
                 Uncover the truth behind information through AI-powered analysis and evidence-based
                 verification.
               </p>
-              <button className="primary-btn hero-start" onClick={() => navigate("register")}>
+              <button className="primary-btn hero-start" onClick={() => navigate(userRole == null ? "register" : "verify")}>
                 Get started for free <Icon name="arrow" size={18} />
               </button>
               <div className="trust-row">
@@ -264,7 +264,7 @@ export function HomePage({
               </h2>
               <p>Start your first AI-assisted verification today.</p>
             </div>
-            <button className="white-btn" onClick={() => navigate("register")}>
+            <button className="white-btn" onClick={() => navigate(userRole == null ? "register" : "verify")}>
               Create free account <Icon name="arrow" size={18} />
             </button>
           </section>
