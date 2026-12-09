@@ -2,7 +2,7 @@ import re
 from difflib import SequenceMatcher
 from typing import Dict, List, Tuple
 
-from schemas import CitationAudit, EvidenceChunk, VerificationOutput
+from .schemas import CitationAudit, EvidenceChunk, VerificationOutput
 
 # Matches bracketed citation tags such as [pmid_36070894_c1] or [who_nih_vitd_g1]
 INLINE_TAG_PATTERN = re.compile(r"\[([A-Za-z0-9_\-:.]+)\]")

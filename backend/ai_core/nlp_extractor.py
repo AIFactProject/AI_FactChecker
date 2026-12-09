@@ -4,12 +4,16 @@ from typing import List
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
-from schemas import ClaimExtractionResult
+from .schemas import ClaimExtractionResult
 from html.parser import HTMLParser
 import urllib.request
 
 # Load GEMINI_API_KEY from ai_core/.env
-load_dotenv()
+from pathlib import Path
+from dotenv import load_dotenv
+
+# Loads backend/ai_core/.env locally; on Render, OS env vars take precedence automatically
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 # Initialize the Google GenAI client once
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))

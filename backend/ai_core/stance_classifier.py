@@ -3,7 +3,11 @@ import requests
 from dotenv import load_dotenv
 from huggingface_hub import InferenceClient
 
-load_dotenv()
+from pathlib import Path
+from dotenv import load_dotenv
+
+# Loads backend/ai_core/.env locally; on Render, OS env vars take precedence automatically
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 HF_TOKEN = os.getenv("HF_TOKEN")
 NLI_MODEL_REPO = os.getenv("NLI_MODEL_REPO", "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli")
