@@ -52,20 +52,20 @@ app.include_router(role_router)
 app.include_router(user_router)
 app.include_router(analysisField_router)
 
-@app.get("/getUserInfo")
-def getUserInfo(current_user=Depends(get_current_user)):
-    userInfo = get_or_create_user_role(current_user)
-    userKey = get_or_create_user_key(current_user)
+# @app.get("/getUserInfo")
+# def getUserInfo(current_user=Depends(get_current_user)):
+#     userInfo = get_or_create_user_role(current_user)
+#     userKey = get_or_create_user_key(current_user)
 
-    testMessage = "1234abacasdwacd21313 123123"
+#     testMessage = "1234abacasdwacd21313 123123"
 
-    encrypt = encryption(userKey, testMessage)
-    decrypt = decryption(userKey, encrypt)
+#     encrypt = encryption(userKey, testMessage)
+#     decrypt = decryption(userKey, encrypt)
 
-    return {
-        "message": testMessage + " : " + encrypt,
-        "role": userInfo["title"] + " : " + decrypt
-    }
+#     return {
+#         "message": testMessage + " : " + encrypt,
+#         "role": userInfo["title"] + " : " + decrypt
+#     }
 
 if __name__ == "__main__":
     uvicorn.run(

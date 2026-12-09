@@ -103,9 +103,11 @@ export default function App() {
             }
 
             const response = await getUserRole();
-
+            console.log(response == null ? "null" : response)
             if (active) {
                 setRole(response.role);
+                
+                console.log("2: " + response == null ? "null" : response)
             }
 
         } catch (error) {

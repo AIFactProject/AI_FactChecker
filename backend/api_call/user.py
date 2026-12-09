@@ -182,6 +182,10 @@ def get_user_role(
         user_id = str(current_user.id)
 
         insert_api_log("getUserRole", "Initiate", "API", user_id)
+
+        userInfo = get_or_create_user_role(current_user)
+        userKey = get_or_create_user_key(current_user)
+
         with connect_to_database() as conn:
             with conn.cursor() as cursor:
 
@@ -207,7 +211,6 @@ def get_user_role(
                     """,
                     (str(current_user.id),)
                 )
-
                 row = cursor.fetchone()
 
                 if row is None:

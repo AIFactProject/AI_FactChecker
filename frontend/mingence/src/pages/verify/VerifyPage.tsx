@@ -287,10 +287,8 @@ export function VerifyPage({
           </div>
           <div className="verify-card">
             <div className="input-heading">
-              <Icon name="search" size={18} />
               <span>
-                <strong>Claim</strong>
-                <small>Enter one statement you want Mingence to investigate.</small>
+                <strong>Enter one statement you want Mingence to investigate.</strong>
               </span>
             </div>
             <div className="quick-inputs">

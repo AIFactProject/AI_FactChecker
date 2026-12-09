@@ -103,6 +103,7 @@ const getPlanRank = (title: string): number => {
                           className={(isFree || (userRole != null && getPlanRank(userRole.title) >= getPlanRank(plan.title))) ? "outline-btn" : "primary-btn"}
                           onClick={() => {
                               if (userRole == null) {
+                                console.log("null");
                                 navigate("register");
                               }
                               else if (isFree || getPlanRank(userRole.title) >= getPlanRank(plan.title))
