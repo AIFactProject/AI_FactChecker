@@ -16,15 +16,17 @@ from .stance_classifier import predict_stance
 from pathlib import Path
 from dotenv import load_dotenv
 
+from .person1_retriever import retrieve_evidence as person1_retrieve_evidence
 
-USE_MOCK_RETRIEVER = os.getenv("USE_MOCK_RETRIEVER", "true").lower() == "true"
+USE_MOCK_RETRIEVER = os.getenv("USE_MOCK_RETRIEVER", "false").lower() == "true"
 
-
-def call_retriever(claim: str, entities: List[str], top_k: int = 25, use_web_fallback: bool = False):
-    """
-    Central retriever bridge.
-    Set USE_MOCK_RETRIEVER=false once Person 1 merges Part 1 into the monorepo.
-    """
+def call_retriever(
+    claim: str,
+    entities: List[str],
+    top_k: int = 25,
+    use_web_fallback: bool = False,
+) -> List[EvidenceChunk]:
+    """Switches between mock_retriever.py and Person 1's CSV + PubMed retriever."""
     if USE_MOCK_RETRIEVER:
         return mock_retrieve_evidence(
             claim=claim,
@@ -33,9 +35,7 @@ def call_retriever(claim: str, entities: List[str], top_k: int = 25, use_web_fal
             use_web_fallback=use_web_fallback,
         )
 
-    # Person 1 hookup (update this import path once Person 1 merges their branch)
-    from retrieval.retriever import retrieve_evidence
-    return retrieve_evidence(
+    return person1_retrieve_evidence(
         claim=claim,
         entities=entities,
         top_k=top_k,
@@ -186,7 +186,7 @@ def extract_node(state: GraphState):
 
 
 def retrieve_node(state: GraphState):
-    """Node 2: Calls Person 1's hybrid retriever (and live web/PubMed fallback on retry)."""
+    """Node 2: Calls Person 1's CSV + PubMed retriever (or mock if enabled)."""
     attempt = state.get("rewrite_count", 0) + 1
     print(f"\n[Node 2: retrieve_node] Attempt #{attempt} | Fallback={state['use_web_fallback']}")
 
@@ -196,7 +196,7 @@ def retrieve_node(state: GraphState):
         top_k=25,
         use_web_fallback=state["use_web_fallback"],
     )
-    return {"retrieved_chunks": chunks}
+    return {"retrieved_chunks": chunks or []}
 
 
 def rerank_node(state: GraphState):
