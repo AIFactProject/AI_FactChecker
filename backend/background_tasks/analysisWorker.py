@@ -1,29 +1,39 @@
 
-import random
-import re
-import time
+#import random
+#import re
+#import time
 
 from user_database.userDB import connect_to_database
 from common.encryption import encryption, decryption
 from api_log.logging import insert_api_log
+from ai_core.verifier import verify_claim as run_ai_verification
+
+
+# Map AI Core verdicts to Person 3's credibility labels.
+# Update the values if Person 3 confirms the DB accepts all 4 labels directly.
+VERDICT_TO_CREDIBILITY = {
+    "SUPPORTED": "Trusted",
+    "REFUTED": "Misinformation",
+    "MISLEADING": "Misleading",      # Change to "Misinformation" if DB has a strict 2-value constraint
+    "INCONCLUSIVE": "Inconclusive",  # Change to "Misinformation" or ask Person 3 to allow "Inconclusive"
+}
 
 
 # -----------------------------------------
 # Temporary Mock Evidence
 # -----------------------------------------
-
-LOREM_EVIDENCES = [
-    "Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
-    "Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
-    "Ut enim ad minim veniam, quis nostrud exercitation ullamco.",
-    "Duis aute irure dolor in reprehenderit in voluptate velit esse.",
-    "Excepteur sint occaecat cupidatat non proident, sunt in culpa.",
-    "Curabitur pretium tincidunt lacus. Nulla gravida orci a odio.",
-    "Nullam varius, turpis et commodo pharetra, est eros bibendum elit.",
-    "Praesent dapibus, neque id cursus faucibus, tortor neque egestas augue.",
-    "Pellentesque fermentum dolor. Aliquam quam lectus, facilisis auctor.",
-    "Integer vitae libero ac risus egestas placerat.",
-]
+#  LOREM_EVIDENCES = [
+#     "Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+#     "Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
+#     "Ut enim ad minim veniam, quis nostrud exercitation ullamco.",
+#     "Duis aute irure dolor in reprehenderit in voluptate velit esse.",
+#     "Excepteur sint occaecat cupidatat non proident, sunt in culpa.",
+#     "Curabitur pretium tincidunt lacus. Nulla gravida orci a odio.",
+#     "Nullam varius, turpis et commodo pharetra, est eros bibendum elit.",
+#     "Praesent dapibus, neque id cursus faucibus, tortor neque egestas augue.",
+#     "Pellentesque fermentum dolor. Aliquam quam lectus, facilisis auctor.",
+#     "Integer vitae libero ac risus egestas placerat.",
+# ] 
 
 
 # -----------------------------------------
@@ -63,104 +73,125 @@ def update_analysis_status(input_claim_id, status):
 # 2. Generate Temporary Analysis Points
 # -----------------------------------------
 
-def generate_test_points(article):
+# def generate_test_points(article):
+#     """
+#     Randomly selects 2-3 sentences from the submitted article.
+
+#     Each selected sentence receives 4-5 mock evidence entries.
+#     """
+
+#     sentences = re.split(
+#         r"(?<=[.!?])\s+",
+#         article.strip(),
+#     )
+
+#     sentences = [
+#         sentence.strip()
+#         for sentence in sentences
+#         if sentence.strip()
+#     ]
+
+#     if not sentences:
+#         raise ValueError(
+#             "The submitted article contains no sentences."
+#         )
+
+#     number_of_points = min(
+#         random.randint(2, 3),
+#         len(sentences),
+#     )
+
+#     selected_sentences = random.sample(
+#         sentences,
+#         number_of_points,
+#     )
+
+#     points = []
+
+#     for sentence in selected_sentences:
+
+#         number_of_evidences = random.randint(4, 5)
+
+#         selected_evidences = random.sample(
+#             LOREM_EVIDENCES,
+#             number_of_evidences,
+#         )
+
+#         evidences = []
+
+#         for index, evidence in enumerate(
+#             selected_evidences,
+#             start=1,
+#         ):
+
+#             evidences.append({
+#                 "evidenceOrder": index,
+#                 "evidence": evidence,
+#                 "articleReference": (
+#                     f"https://example.com/test-evidence/"
+#                     f"{random.randint(1000, 9999)}"
+#                 ),
+#             })
+
+#         points.append({
+#             "point": sentence,
+
+#             "credibility": random.choice([
+#                 "Trusted",
+#                 "Misinformation",
+#             ]),
+
+#             "evidences": evidences,
+#             "evidenceSummary": random.choice(LOREM_EVIDENCES)
+#         })
+
+#     return points
+
+
+# -----------------------------------------
+# 3. AI Core Verification Adapter
+# -----------------------------------------
+
+def compute_trust_score(nli_probs: dict) -> float:
     """
-    Randomly selects 2-3 sentences from the submitted article.
-
-    Each selected sentence receives 4-5 mock evidence entries.
+    Converts NLI probabilities into a 0.0-1.0 trustworthiness score:
+      - High SUPPORTS        -> close to 1.0 (Trusted)
+      - High NOT_ENOUGH_INFO -> around 0.5  (Uncertain)
+      - High REFUTES         -> close to 0.0 (Misinformation)
     """
+    supports = float(nli_probs.get("SUPPORTS", 0.0))
+    nei = float(nli_probs.get("NOT_ENOUGH_INFO", 0.0))
+    score = supports + (0.5 * nei)
+    return round(max(0.0, min(1.0, score)), 4)
 
-    sentences = re.split(
-        r"(?<=[.!?])\s+",
-        article.strip(),
-    )
 
-    sentences = [
-        sentence.strip()
-        for sentence in sentences
-        if sentence.strip()
-    ]
+def verify_claim(article: str) -> dict:
+    """
+    Runs Person 2's AI Core CRAG pipeline and adapts VerificationOutput
+    into the dictionary contract expected by save_analysis_result().
+    """
+    output = run_ai_verification(article)
 
-    if not sentences:
-        raise ValueError(
-            "The submitted article contains no sentences."
-        )
-
-    number_of_points = min(
-        random.randint(2, 3),
-        len(sentences),
-    )
-
-    selected_sentences = random.sample(
-        sentences,
-        number_of_points,
-    )
-
-    points = []
-
-    for sentence in selected_sentences:
-
-        number_of_evidences = random.randint(4, 5)
-
-        selected_evidences = random.sample(
-            LOREM_EVIDENCES,
-            number_of_evidences,
-        )
-
-        evidences = []
-
-        for index, evidence in enumerate(
-            selected_evidences,
-            start=1,
-        ):
-
-            evidences.append({
-                "evidenceOrder": index,
-                "evidence": evidence,
-                "articleReference": (
-                    f"https://example.com/test-evidence/"
-                    f"{random.randint(1000, 9999)}"
-                ),
-            })
-
-        points.append({
-            "point": sentence,
-
-            "credibility": random.choice([
-                "Trusted",
-                "Misinformation",
-            ]),
-
-            "evidences": evidences,
-            "evidenceSummary": random.choice(LOREM_EVIDENCES)
+    evidences = []
+    for index, cit in enumerate(output.citations, start=1):
+        source_label = f"[{cit.source_org}] " if cit.source_org else ""
+        evidences.append({
+            "evidenceOrder": index,
+            "evidence": f"{source_label}{cit.quoted_passage or 'Evidence excerpt unavailable.'}",
+            "articleReference": cit.url or "Source URL unavailable",
         })
 
-    return points
-
-
-# -----------------------------------------
-# 3. Mock Verification
-# -----------------------------------------
-
-def verify_claim(article):
-    """
-    Temporary mock verification function.
-
-    Replace this function with the actual Mingence
-    fact-verification and evidence retrieval workflow later.
-    """
-
-    points = generate_test_points(article)
+    point = {
+        "point": output.claim or article[:300],
+        "credibility": VERDICT_TO_CREDIBILITY.get(output.verdict, "Inconclusive"),
+        "evidences": evidences,
+        "evidenceSummary": output.clinical_explanation or output.general_summary or "No detailed explanation available.",
+    }
 
     return {
-        "summary": (
-            "This is a temporary mock analysis generated "
-            "for testing the Mingence processing workflow."
-        ),
-
-        "trustScore": random.randint(60, 95)/100.0,
-
-        "points": points,
+        "summary": output.general_summary or "No summary generated.",
+        "trustScore": compute_trust_score(output.nli_probabilities),
+        "points": [point],
     }
 
 
@@ -299,102 +330,31 @@ def process_analysis(
     encrypted_key,
 ):
     """
-    Background analysis workflow.
-
-    Status sequence:
-
-        Pending
-            |
-        Processing Claim
-            |
-        Gathering Evidences
-            |
-        Formating Analysis
-            |
-        Completed
-
-    Each processing stage waits for a random 2-4 seconds.
+    Background analysis workflow powered by AI Core.
     """
-
     try:
-
         insert_api_log("process_analysis", "Initiate: " + str(input_claim_id), "BACKGROUND", None)
-        # -----------------------------------------
-        # Stage 1: Processing Claim
-        # -----------------------------------------
 
-        update_analysis_status(
-            input_claim_id,
-            "Processing Claim",
-        )
+        # Stage 1: Processing Claim (Decrypt submitted article)
+        update_analysis_status(input_claim_id, "Processing Claim")
+        article = decryption(encrypted_key, encrypted_article)
 
-        time.sleep(random.uniform(2, 4))
-
-        # Decrypt submitted article.
-        article = decryption(
-            encrypted_key,
-            encrypted_article,
-        )
-
-        # -----------------------------------------
-        # Stage 2: Gathering Evidences
-        # -----------------------------------------
-
-        update_analysis_status(
-            input_claim_id,
-            "Gathering Evidences",
-        )
-
-        time.sleep(random.uniform(2, 4))
-
-        # Generate temporary mock analysis.
+        # Stage 2: Gathering Evidences (Run AI Core CRAG + NLI + Citation Verifier)
+        update_analysis_status(input_claim_id, "Gathering Evidences")
         result = verify_claim(article)
 
-        # -----------------------------------------
-        # Stage 3: Formating Analysis
-        # -----------------------------------------
+        # Stage 3: Formating Analysis (Encrypt and persist results to PostgreSQL)
+        update_analysis_status(input_claim_id, "Formating Analysis")
+        save_analysis_result(analysis_claim_id, encrypted_key, result)
 
-        update_analysis_status(
-            input_claim_id,
-            "Formating Analysis",
-        )
-
-        time.sleep(random.uniform(2, 4))
-
-        # Save summary, score, points and evidence.
-        save_analysis_result(
-            analysis_claim_id,
-            encrypted_key,
-            result,
-        )
-
-        # -----------------------------------------
         # Stage 4: Completed
-        # -----------------------------------------
-
-        update_analysis_status(
-            input_claim_id,
-            "Completed",
-        )
-
+        update_analysis_status(input_claim_id, "Completed")
         insert_api_log("process_analysis", "COMPLETED: " + str(input_claim_id), "BACKGROUND", None)
+
     except Exception as error:
-
-        print(
-            f"Analysis worker error for "
-            f"InputClaim {input_claim_id}: {error}"
-        )
-
+        print(f"Analysis worker error for InputClaim {input_claim_id}: {error}")
         insert_api_log("process_analysis", str(error) + ": " + str(input_claim_id), "BACKGROUND ERROR", None)
         try:
-            update_analysis_status(
-                input_claim_id,
-                "Failed",
-            )
-
+            update_analysis_status(input_claim_id, "Failed")
         except Exception as status_error:
-
-            print(
-                f"Unable to update failed status: "
-                f"{status_error}"
-            )
+            print(f"Unable to update failed status: {status_error}")
