@@ -1,0 +1,16 @@
+﻿Query,Expected_PMIDs,Category
+Can regular vitamin C supplementation shorten the duration of a cold?,19432914|28353648|10796569|10488881|23440782,Positive
+Does taking vitamin C every day prevent you from catching a cold?,28353648|10796569|16118650,Negative
+Is taking a high dose of vitamin C after the onset of a cold effective?,11700812|39803741,Conflicting
+Is vitamin C beneficial for people under heavy physical stress?,28353648|32139409,Special_Pop
+Does vitamin C make the symptoms of a cold less severe?,38082300|1547201|8191227,Positive
+What is the recommended daily dose of vitamin C for adults?,40381012,Fact
+Are there any risks or side effects of taking high doses of vitamin C?,40381012|5057006,Negative_SideEffect
+How does cold stress affect banana crops?,40086128,Distractor
+Does vitamin C cure Ebola virus?,None,Fallback_OOD
+Can vitamin C treat pneumonia?,39803741|28353648,Positive
+Is vitamin C effective for children's colds?,19432914|10796569,Special_Pop
+Does regular vitamin C intake reduce the frequency of colds?,16118650|28353648,Negative
+What are the dietary sources of vitamin C?,38146585,Fact
+Is there a link between vitamin C and depression in acne patients?,41216122,Distractor
+Does vitamin C synergize with cancer treatments?,34942996,Positive
