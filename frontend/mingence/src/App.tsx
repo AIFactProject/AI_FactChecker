@@ -23,6 +23,7 @@ import { getUserRole } from "./api/request/userApi"
 import {
     getSession,
     onAuthStateChange,
+    signOut,
 } from "./api/supabase/supabaseAuth";
 
   
@@ -112,6 +113,8 @@ export default function App() {
 
             if (active) {
                 setRole(null);
+                setUser(null);
+                signOut();
             }
 
         } finally {
