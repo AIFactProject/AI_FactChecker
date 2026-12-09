@@ -11,3 +11,7 @@ huggingface-hub
 requests
 trafilatura
 httpx
+chromadb
+requests
+rank_bm25
+pandas
