@@ -14,6 +14,11 @@ import mingenceLogo from "../../assets/mingence-logo.svg";
 import type { RoleItem } from "../../models/roleModel";
 import type { AnalysisField } from "../../models/analysisFieldModel";
 import { getAnalysisFields } from "../../api/request/analysisFieldApi";
+import Tesseract from "tesseract.js";
+import type { ArticleExtraction } from "../../models/analysisModel";
+import { articleClaim } from "../../api/request/analysisApi";
+import { getRandomAds } from "../../common/Advertisment"
+import type { AdCreative } from "../../common/Advertisment"
 
 const STATUS_PROGRESS: Record<AnalysisStatus, number> = {
   "Pending": 5,
@@ -60,11 +65,18 @@ export function VerifyPage({
   const [processing, setProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [confirmAnalysis, setConfirmAnalysis] = useState(false);
-  const [currentStatus, setCurrentStatus] =
-    useState<AnalysisStatus>("Pending");
+  const [currentStatus, setCurrentStatus] = useState<AnalysisStatus>("Pending");
   const [analysisFields, setAnalysisFields] = useState<AnalysisField[]>([]);
   const [selectedFieldId, setSelectedFieldId] = useState("");
   const [isLoadingFields, setIsLoadingFields] = useState(true);
+  const [isExtractingImage, setIsExtractingImage] = useState(false);
+  const [extractionError, setExtractionError] = useState("");
+  const [articleUrl, setArticleUrl] = useState("");
+  const [isExtractingUrl, setIsExtractingUrl] = useState(false);
+  
+  const ads = getRandomAds(1)[0];
+
+  const wordLimit = 3000;
 
   useEffect(() => {
     let isMounted = true;
@@ -198,6 +210,71 @@ export function VerifyPage({
     }
   };
 
+  const handleImageUpload = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    if (file.size > 10 * 1024 * 1024) {
+      setExtractionError("Image must not exceed 10 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    setIsExtractingImage(true);
+    setExtractionError("");
+
+    try {
+      const result = await Tesseract.recognize(
+        file,
+        "eng"
+      );
+
+      const extractedText = result.data.text.trim();
+
+      if (!extractedText) {
+        setExtractionError("No readable text found.");
+        return;
+      }
+
+      setClaim(extractedText.slice(0, wordLimit));
+
+    } catch (error) {
+      console.error("OCR failed:", error);
+      setExtractionError("Failed to extract text from image.");
+
+    } finally {
+      setIsExtractingImage(false);
+      event.target.value = "";
+    }
+  };
+
+  const handleUrlImport = async () => {
+    if (!articleUrl.trim() || isExtractingUrl) return;
+
+    setIsExtractingUrl(true);
+    setExtractionError("");
+
+    try {
+      const response = await articleClaim(articleUrl.trim());
+
+      setClaim(response.claim);
+
+    } catch (error: any) {
+      console.error("Article extraction failed:", error);
+
+      setExtractionError(
+        error.response?.data?.detail ||
+        "Unable to retrieve article from this URL."
+      );
+
+    } finally {
+      setIsExtractingUrl(false);
+    }
+  };
+
   return (
     <main className="verify-workspace">
       <HistorySidebar navigate={navigate} active={inputClaimId ? "previous" : "new"} activeId={inputClaimId} historyItems={historyItems} onHistoryChange={onHistoryChange} userRole={userRole} />
@@ -210,10 +287,8 @@ export function VerifyPage({
           </div>
           <div className="verify-card">
             <div className="input-heading">
-              <Icon name="search" size={18} />
               <span>
-                <strong>Claim</strong>
-                <small>Enter one statement you want Mingence to investigate.</small>
+                <strong>Enter one statement you want Mingence to investigate.</strong>
               </span>
             </div>
             <div className="quick-inputs">
@@ -231,15 +306,32 @@ export function VerifyPage({
                   <strong>Upload an image</strong>
                   <small>JPG, PNG or WEBP, up to 10 MB</small>
                 </span>
-                <input type="file" accept="image/*" />
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleImageUpload}
+                  disabled={processing || isExtractingImage}
+                />
                 <Icon name="chevron" size={18} />
               </label>
             </div>
             {urlOpen && (
               <div className="url-row">
                 <Icon name="link" size={18} />
-                <input autoFocus placeholder="https://example.com/article" />
-                <button>Import</button>
+                <input
+                  autoFocus
+                  type="url"
+                  value={articleUrl}
+                  onChange={(e) => setArticleUrl(e.target.value)}
+                  placeholder="https://example.com/article"
+                  disabled={isExtractingUrl || processing}
+                />
+
+                <button
+                  onClick={handleUrlImport}
+                  disabled={!articleUrl.trim() || isExtractingUrl || processing}>
+                  {isExtractingUrl ? "Importing..." : "Import"}
+                </button>
               </div>
             )}
             <div className="or">
@@ -266,13 +358,13 @@ export function VerifyPage({
                 id="claim-input"
                 value={claim}
                 onChange={(e) => setClaim(e.target.value)}
-                maxLength={1500}
+                maxLength={wordLimit}
                 placeholder={
-                  isLoadingClaim
+                  (isLoadingClaim || isExtractingImage || isExtractingUrl)
                       ? "Loading article..."
                       : "Enter the article you want to verify..."
                 }
-                disabled={processing || isLoadingClaim}
+                disabled={processing || isLoadingClaim || isExtractingImage || isExtractingUrl}
               />
               {isLoadingClaim ? (
                 <div className="claim-input-loading">
@@ -280,7 +372,7 @@ export function VerifyPage({
                   <span>Loading analysis...</span>
                 </div>
               ) : (
-                <span>{claim.length} / 1500</span>
+                <span>{claim.length} / {wordLimit}</span>
               )}
             </div>
 
@@ -304,7 +396,7 @@ export function VerifyPage({
               </p>
               <button
                 className="primary-btn"
-                disabled={!claim.trim() || processing || (claimId == null && userRole != null && historyItems != null && userRole.maxStoredClaim < historyItems.length)}
+                disabled={!claim.trim() || processing || isExtractingImage || isExtractingUrl || (claimId == null && userRole != null && historyItems != null && userRole.maxStoredClaim < historyItems.length)}
                 onClick={claimId ? () => setConfirmAnalysis(true) : handleAnalyse}
               >
                 {processing ? "Analysing..." : "Analyse content"}{" "}
@@ -347,17 +439,26 @@ export function VerifyPage({
             <span className="ad-label">
               {userRole == null || userRole.analysisAds ? "ADVERTISEMENT" : "Analysis"}
               </span>
-            <div className="loading-ad">
-                <img src={mingenceLogo} style={{ width: '80px', height: 'auto', display: 'block', margin: '0 auto' }}/>
               {(userRole == null || userRole.analysisAds) && (
-                <>
-                  <small>RESEARCH ESSENTIALS</small>
-                  <h2>Read critically. Research confidently.</h2>
-                  <p>A free guide to recognising trustworthy sources online.</p>
-                  <button>Explore the guide</button>
-                </>
-              )}
-            </div>
+            <div className="loading-ad">
+                <img src={ads.image} style={{ width: '80px', height: 'auto', display: 'block', margin: '0 auto' }}/>
+                
+                  <small>{ads.kicker}</small>
+                  <h3>{ads.title}</h3>
+                  <p>{ads.text}</p>
+                  <button onClick={() =>
+                      window.open(
+                        ads.url,
+                        "_blank",
+                        "noopener,noreferrer"
+                      )
+                    }>
+                    Learn more
+                  </button>
+                  <span className="ad-provider">{ads.reportedBy}</span>
+                
+              </div>
+            )}
             <div className="processing">
               <div className="processing-top">
                 <span>

@@ -9,3 +9,10 @@ google-genai
 cohere
 huggingface-hub
 requests
+trafilatura
+httpx
+chromadb
+requests
+rank_bm25
+pandas
+rank-bm25

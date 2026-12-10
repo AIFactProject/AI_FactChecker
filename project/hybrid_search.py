@@ -1,5 +1,6 @@
 import os
 import chromadb
+import pandas as pd
 from rank_bm25 import BM25Okapi
 import requests
 
@@ -118,6 +119,7 @@ def hybrid_retrieve(query, top_n=25):
 # Test Execution
 # ==========================================
 if __name__ == "__main__":
+    # You can modify the query here for testing
     test_query = "Does vitamin C reduce the duration of a cold?"
     print(f"\n🔍 Executing Hybrid Search for: '{test_query}'\n")
     
@@ -125,7 +127,37 @@ if __name__ == "__main__":
     
     print(f"Retrieved {len(output['results'])} candidate chunks using {output['source']} search.\n")
     
-    for i, res in enumerate(output['results'][:5]): # Show top 5 for testing
-        print(f"--- Rank {i+1} (RRF Score: {res['rrf_score']}) ---")
-        print(f"Title: {res['metadata'].get('title')}")
-        print(f"Text: {res['text'][:150]}...\n")
+    # --- New: Extract results and save to CSV ---
+    csv_data = []
+    
+    for i, res in enumerate(output['results']):
+        meta = res['metadata']
+        
+        # Format required information into a dictionary
+        csv_data.append({
+            "Rank": i + 1,
+            "RRF_Score": round(res['rrf_score'], 4),
+            "PMID": meta.get("pmid"),
+            "Title": meta.get("title"),
+            "Authors": meta.get("authors"),
+            "Year": meta.get("year"),
+            "Journal": meta.get("journal"),
+            "Tags": meta.get("tags"),
+            "Evidence_Text": res['text'],
+            "URL": meta.get("url")
+        })
+        
+        # Also print the top 5 in the terminal (for quick view)
+        if i < 5:
+            print(f"--- Rank {i+1} (RRF Score: {res['rrf_score']}) ---")
+            print(f"Title: {meta.get('title')}")
+            print(f"Text: {res['text'][:150]}...\n")
+            
+    # Convert to DataFrame and export
+    df = pd.DataFrame(csv_data)
+    
+    # Note: Ensure CURRENT_DIR is defined in your main script, e.g., CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+    output_file = os.path.join(CURRENT_DIR, "top25_search_results.csv")
+    df.to_csv(output_file, index=False, encoding="utf-8-sig")
+    
+    print(f"✅ Full top 25 results successfully exported to: {output_file}")

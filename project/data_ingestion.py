@@ -223,7 +223,7 @@ if __name__ == "__main__":
     # Fetch exactly 4 batches (4 * 50 = 200 articles) per run.
     # If you want to fetch more next time, just change max_batches to a larger number (e.g., 10).
     # If you want to fetch ALL available results until the end, set max_batches=None.
-    run_ingestion(query="vitamin C common cold", batch_size=50, max_batches=4)
+    run_ingestion(query="diabetes", batch_size=50, max_batches=4)
     
     # ---------------------------------------------------------
     # FUTURE: Uncomment the line below when your frontend is ready

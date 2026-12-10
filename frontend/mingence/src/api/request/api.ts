@@ -1,5 +1,6 @@
 
 import { config } from "../../config/config";
+import { signOut } from "../supabase/supabaseAuth";
 
 // Shared response handler
 async function handleResponse<T>(
@@ -48,6 +49,14 @@ export async function apiGet<T>(
             headers,
         }
     );
+
+
+    if (response.status === 401) {
+        signOut();
+        window.location.href = "/";
+        throw new Error("Session expired. Please log in again.");
+    }
+
 
     return handleResponse<T>(response);
 }

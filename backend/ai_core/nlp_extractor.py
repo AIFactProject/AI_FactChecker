@@ -114,6 +114,7 @@ Analyze the numbered sentences below and perform three strict tasks:
 
 Sentences to analyze:
 {numbered_sentences}
+If the user submits a factual yes/no question (e.g., 'Can vitamin C shorten a cold?' or 'Does coffee cause heart disease?'), convert it into a neutral declarative factual claim (e.g., 'Vitamin C shortens the duration of a cold.') and extract its entities normally. Only return an empty claims list for pure opinions, greetings, or non-factual statements.
 """
 
     response = call_gemini_with_retry(

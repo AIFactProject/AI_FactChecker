@@ -23,6 +23,7 @@ import { getUserRole } from "./api/request/userApi"
 import {
     getSession,
     onAuthStateChange,
+    signOut,
 } from "./api/supabase/supabaseAuth";
 
   
@@ -103,7 +104,6 @@ export default function App() {
             }
 
             const response = await getUserRole();
-
             if (active) {
                 setRole(response.role);
             }
@@ -113,6 +113,8 @@ export default function App() {
 
             if (active) {
                 setRole(null);
+                setUser(null);
+                signOut();
             }
 
         } finally {
@@ -140,6 +142,12 @@ export default function App() {
         }
 
         const params = new URLSearchParams();
+
+        if (target == "login")
+        {
+            setHistoryItems(null);
+            setClaimCount(null);
+        }
 
         if (target !== "home") {
             params.set("page", target);
