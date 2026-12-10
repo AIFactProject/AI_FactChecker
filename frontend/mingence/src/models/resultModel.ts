@@ -49,4 +49,5 @@ export interface ClaimResultResponse {
     title: string;
     supportedCount: number;
     misinformationCount: number;
+    inconclusiveCount: number;
 }

@@ -35,7 +35,11 @@ export function ResultsPage({
         navigate: (p: Page) => void;
     }) {
         const tone =
-            split.credibility === "Trusted" ? "green" : "red";
+            split.credibility === "Trusted"
+                ? "green"
+                : split.credibility === "Misinformation"
+                    ? "red"
+                    : "gray";
 
         const evidences = [...split.evidences].sort(
             (a, b) => a.evidenceOrder - b.evidenceOrder
@@ -209,21 +213,26 @@ const verdict = score === null
             label: "MOSTLY SUPPORTED"
         };
 
-  const supported = currentClaim?.supportedCount ?? 0;
-  const misinformation = currentClaim?.misinformationCount ?? 0;
+const assessedClaims = currentClaim?.claim.filter((item) => item.splitOrder !== -1) ?? [];
+const totalIdentified = assessedClaims.length;
+const supported = currentClaim?.supportedCount ?? 0;
+const misinformation = currentClaim?.misinformationCount ?? 0;
+const inconclusive = currentClaim?.inconclusiveCount ?? Math.max(0, totalIdentified - supported - misinformation);
 
-  const verdictMessage =
-      supported === 0 && misinformation === 0
-          ? "No verifiable statements were identified."
-          : misinformation === 0
-              ? "All assessed statements are supported by the available evidence."
-              : supported === 0
-                  ? "All assessed statements contain misinformation."
-                  : supported > misinformation
-                      ? "Most assessed statements are supported, with some misinformation identified."
-                      : supported < misinformation
-                          ? "Most assessed statements contain misinformation, with some supported claims."
-                          : "The assessment found an equal number of supported and misleading statements.";
+const verdictMessage =
+    totalIdentified === 0
+        ? "No verifiable statements were identified."
+        : misinformation === 0 && inconclusive === 0
+            ? "All assessed statements are supported by the available evidence."
+            : supported === 0 && inconclusive === 0
+                ? "All assessed statements contain misinformation."
+                : supported === 0 && misinformation === 0
+                    ? "There is insufficient evidence to confirm or refute the assessed statements."
+                    : supported > misinformation
+                        ? "Most assessed statements are supported, with some unverified or misleading claims."
+                        : supported < misinformation
+                            ? "Most assessed statements contain misinformation, with some supported claims."
+                            : "The assessment found mixed results across supported, misleading, and inconclusive statements.";
 
   return (
     <main className="results-layout">
@@ -295,16 +304,20 @@ const verdict = score === null
             </div>
             <div className="claims-overview">
               <div>
-                <strong>{currentClaim.supportedCount + currentClaim.misinformationCount}</strong>
+                <strong>{totalIdentified}</strong>
                 <span>Claims identified</span>
               </div>
               <div>
-                <strong className="green-text">{currentClaim.supportedCount}</strong>
+                <strong className="green-text">{supported}</strong>
                 <span>Supported</span>
               </div>
               <div>
-                <strong className="red-text">{currentClaim.misinformationCount}</strong>
+                <strong className="red-text">{misinformation}</strong>
                 <span>Misinformation</span>
+              </div>
+              <div>
+                <strong className="gray-text">{inconclusive}</strong>
+                <span>Insufficient evidence</span>
               </div>
             </div>
           </div>
@@ -364,7 +377,7 @@ const verdict = score === null
             </div>
             <div className="breakdown-title">
               <span>Claim breakdown</span>
-              <strong>{selected === null ? "Select a claim" : `${selected + 1} of ${currentClaim.supportedCount + currentClaim.misinformationCount}`}</strong>
+              <strong>{selected === null ? "Select a claim" : `${selected + 1} of ${totalIdentified}`}</strong>
             </div>
             <div className="claim-list" aria-label="Claims identified">
               {currentClaim.claim
@@ -382,7 +395,11 @@ const verdict = score === null
                         >
                             <span
                                 className={`status-dot ${
-                                    item.credibility === "Trusted" ? "green" : "red"
+                                    item.credibility === "Trusted" 
+                                        ? "green"
+                                        : item.credibility === "Misinformation"
+                                            ? "red"
+                                            : "gray"
                                 }`}
                             />
                             <span>
