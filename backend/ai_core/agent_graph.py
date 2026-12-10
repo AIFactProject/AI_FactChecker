@@ -1,4 +1,5 @@
 import os
+from .gemini_helper import call_gemini_with_retry as shared_call_gemini
 from typing import Dict, List, Literal, Optional, TypedDict
 from dotenv import load_dotenv
 from google import genai
@@ -50,40 +51,18 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 FALLBACK_GEMINI_MODEL = os.getenv("FALLBACK_GEMINI_MODEL", "gemini-3.6-flash")
 
 
-def call_gemini_with_retry(contents, response_schema, temperature=0.0, max_retries=3):
-    """Calls Gemini with backoff retries and switches to a fallback model on 503/429 spikes."""
-    models_to_try = [GEMINI_MODEL]
-    if FALLBACK_GEMINI_MODEL and FALLBACK_GEMINI_MODEL != GEMINI_MODEL:
-        models_to_try.append(FALLBACK_GEMINI_MODEL)
-
-    last_error = None
-    for model_name in models_to_try:
-        for attempt in range(1, max_retries + 1):
-            try:
-                return client.models.generate_content(
-                    model=model_name,
-                    contents=contents,
-                    config=types.GenerateContentConfig(
-                        response_mime_type="application/json",
-                        response_schema=response_schema,
-                        temperature=temperature,
-                    ),
-                )
-            except genai_errors.APIError as e:
-                last_error = e
-                status_code = getattr(e, "code", None)
-                if status_code in (429, 500, 503):
-                    wait_seconds = 2 * attempt
-                    print(
-                        f"  [Gemini API] {model_name} returned {status_code}. "
-                        f"Retrying in {wait_seconds}s (attempt {attempt}/{max_retries})..."
-                    )
-                    time.sleep(wait_seconds)
-                else:
-                    raise
-        print(f"  [Gemini API] Switching to fallback model after retries failed on {model_name}...")
-
-    raise last_error
+def call_gemini_with_retry(client, contents, response_schema, temperature=0.0, max_retries=3):
+    """Builds JSON schema config and delegates retries/fallback to gemini_helper."""
+    return shared_call_gemini(
+        client,
+        contents=contents,
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=response_schema,
+            temperature=temperature,
+        ),
+        max_retries=max_retries,
+    )
 
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
@@ -249,6 +228,7 @@ Rewrite the query into concise, authoritative search keywords:
 """
 
     response = call_gemini_with_retry(
+        client,
         contents=prompt,
         response_schema=RewrittenQuery,
         temperature=0.2,
@@ -349,6 +329,7 @@ STRICT INSTRUCTIONS:
 """
 
     response = call_gemini_with_retry(
+        client,
         contents=prompt,
         response_schema=LLMVerdictDraft,
         temperature=0.0,

@@ -7,6 +7,7 @@ from google.genai import types
 from .schemas import ClaimExtractionResult
 from html.parser import HTMLParser
 import urllib.request
+from .gemini_helper import call_gemini_with_retry
 
 # Load GEMINI_API_KEY from ai_core/.env
 from pathlib import Path
@@ -115,8 +116,8 @@ Sentences to analyze:
 {numbered_sentences}
 """
 
-    response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
+    response = call_gemini_with_retry(
+        client,
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
