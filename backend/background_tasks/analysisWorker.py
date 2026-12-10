@@ -6,8 +6,7 @@
 from user_database.userDB import connect_to_database
 from common.encryption import encryption, decryption
 from api_log.logging import insert_api_log
-from ai_core.verifier import verify_claim as run_ai_verification
-
+from ai_core.verifier import verify_claims as run_ai_verifications
 
 # Map AI Core verdicts to Person 3's credibility labels.
 # Update the values if Person 3 confirms the DB accepts all 4 labels directly.
@@ -165,33 +164,45 @@ def compute_trust_score(nli_probs: dict) -> float:
     return round(max(0.0, min(1.0, score)), 4)
 
 
-def verify_claim(article: str) -> dict:
-    """
-    Runs Person 2's AI Core CRAG pipeline and adapts VerificationOutput
-    into the dictionary contract expected by save_analysis_result().
-    """
-    output = run_ai_verification(article)
+def verify_claim(article):
+    outputs = run_ai_verifications(article, max_claims=3)
 
-    evidences = []
-    for index, cit in enumerate(output.citations, start=1):
-        source_label = f"[{cit.source_org}] " if cit.source_org else ""
-        evidences.append({
-            "evidenceOrder": index,
-            "evidence": f"{source_label}{cit.quoted_passage or 'Evidence excerpt unavailable.'}",
-            "articleReference": cit.url or "Source URL unavailable",
+    points = []
+    scores = []
+    summaries = []
+
+    for output in outputs:
+        evidences = []
+        for index, cit in enumerate(output.citations, start=1):
+            source_label = f"[{cit.source_org}] " if cit.source_org else ""
+            evidences.append({
+                "evidenceOrder": index,
+                "evidence": f"{source_label}{cit.quoted_passage or 'Evidence excerpt unavailable.'}",
+                "articleReference": cit.url or "Source URL unavailable",
+            })
+
+        points.append({
+            "point": output.claim or article[:300],
+            "credibility": VERDICT_TO_CREDIBILITY.get(output.verdict, "Inconclusive"),
+            "evidences": evidences,
+            "evidenceSummary": (
+                output.clinical_explanation
+                or output.general_summary
+                or "No detailed explanation available."
+            ),
         })
 
-    point = {
-        "point": output.claim or article[:300],
-        "credibility": VERDICT_TO_CREDIBILITY.get(output.verdict, "Inconclusive"),
-        "evidences": evidences,
-        "evidenceSummary": output.clinical_explanation or output.general_summary or "No detailed explanation available.",
-    }
+        scores.append(compute_trust_score(output.nli_probabilities))
+        if output.general_summary:
+            summaries.append(output.general_summary)
+
+    avg_score = round(sum(scores) / len(scores), 4) if scores else 0.5
+    overall_summary = " ".join(summaries) if summaries else "No summary generated."
 
     return {
-        "summary": output.general_summary or "No summary generated.",
-        "trustScore": compute_trust_score(output.nli_probabilities),
-        "points": [point],
+        "summary": overall_summary,
+        "trustScore": avg_score,
+        "points": points,
     }
 
 
