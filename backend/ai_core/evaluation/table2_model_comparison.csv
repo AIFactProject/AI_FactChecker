@@ -1,0 +1,3 @@
+Model,Accuracy,Macro Precision,Macro Recall,Macro F1,Weighted F1,Macro ROC-AUC (OvR)
+TF-IDF + Logistic Regression (Baseline),0.6104,0.6048,0.6137,0.6062,0.6102,0.7958
+Fine-Tuned DeBERTa-v3-base (Ours),0.7804,0.7885,0.7667,0.7739,0.7789,0.9163
