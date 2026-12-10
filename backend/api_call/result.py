@@ -304,6 +304,7 @@ def get_analysis(
 
                 supportedCount = 0
                 misinformationCount = 0
+                inconclusiveCount = 0
 
                 splits = []
 
@@ -313,8 +314,10 @@ def get_analysis(
 
                     if (credibility == "Trusted"):
                         supportedCount += 1
-                    if (credibility == "Misinformation"):
+                    elif (credibility == "Misinformation"):
                         misinformationCount += 1
+                    else:
+                        inconclusiveCount += 1
 
                     point_text = decryption(
                         encrypted_key,
@@ -436,7 +439,8 @@ def get_analysis(
                     "generatedDate": generated_date,
                     "title": brief,
                     "supportedCount": supportedCount,
-                    "misinformationCount": misinformationCount
+                    "misinformationCount": misinformationCount,
+                    "inconclusiveCount": inconclusiveCount
                 }
 
     except HTTPException:
