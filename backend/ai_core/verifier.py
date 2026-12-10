@@ -54,3 +54,56 @@ def verify_claim(raw_input: str) -> VerificationOutput:
             clinical_explanation=f"Upstream AI Core pipeline error: {type(exc).__name__}",
             citations=[],
         )
+
+
+def verify_claims(raw_input: str, max_claims: int = 3) -> list[VerificationOutput]:
+    """
+    Extracts up to `max_claims` check-worthy atomic claims via `extract_claims_and_entities`
+    and verifies each `.atomic_claim` through `verify_claim()`. Falls back to
+    `[verify_claim(cleaned_input)]` if extraction yields nothing or fails.
+    """
+    cleaned_input = (raw_input or "").strip()
+    if not cleaned_input:
+        return [verify_claim("")]
+
+    try:
+        from .nlp_extractor import extract_claims_and_entities
+
+        extracted = extract_claims_and_entities(cleaned_input, max_claims=max_claims)
+        raw_claims = getattr(extracted, "claims", None) or []
+    except Exception as exc:
+        print(f"[AI Core] Multi-claim extraction failed for '{cleaned_input[:80]}': {exc}")
+        return [verify_claim(cleaned_input)]
+
+    unique_claims: list[str] = []
+    seen: set[str] = set()
+    for item in raw_claims:
+        if hasattr(item, "check_worthy") and not item.check_worthy:
+            continue
+        if isinstance(item, str):
+            claim_text = item.strip()
+        else:
+            claim_text = str(
+                getattr(item, "atomic_claim", None)
+                or getattr(item, "claim", None)
+                or ""
+            ).strip()
+
+        normalized = claim_text.lower()
+        if claim_text and normalized not in seen:
+            seen.add(normalized)
+            unique_claims.append(claim_text)
+        if len(unique_claims) >= max_claims:
+            break
+
+    if not unique_claims:
+        return [verify_claim(cleaned_input)]
+
+    results: list[VerificationOutput] = []
+    for single_claim in unique_claims:
+        try:
+            results.append(verify_claim(single_claim))
+        except Exception as exc:
+            print(f"[AI Core] Failed verifying claim '{single_claim[:60]}': {exc}")
+
+    return results if results else [verify_claim(cleaned_input)]
