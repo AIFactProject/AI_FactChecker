@@ -7,6 +7,7 @@ from google.genai import types
 from .schemas import ClaimExtractionResult
 from html.parser import HTMLParser
 import urllib.request
+from .gemini_helper import call_gemini_with_retry
 
 # Load GEMINI_API_KEY from ai_core/.env
 from pathlib import Path
@@ -116,8 +117,8 @@ Sentences to analyze:
 If the user submits a factual yes/no question (e.g., 'Can vitamin C shorten a cold?' or 'Does coffee cause heart disease?'), convert it into a neutral declarative factual claim (e.g., 'Vitamin C shortens the duration of a cold.') and extract its entities normally. Only return an empty claims list for pure opinions, greetings, or non-factual statements.
 """
 
-    response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
+    response = call_gemini_with_retry(
+        client,
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
