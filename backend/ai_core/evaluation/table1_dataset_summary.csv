@@ -1,0 +1,4 @@
+Split,Sources,Total,SUPPORTS,REFUTES,NOT_ENOUGH_INFO
+Train,"HealthVer: 9890, SciFact: 1284",11174,4387,2747,4040
+Validation,"HealthVer: 1719, SciFact: 451",2170,749,513,908
+Test,HealthVer: 1694,1694,670,424,600

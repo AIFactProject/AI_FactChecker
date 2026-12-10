@@ -12,9 +12,11 @@ from ai_core.verifier import verify_claims as run_ai_verifications
 # Update the values if Person 3 confirms the DB accepts all 4 labels directly.
 VERDICT_TO_CREDIBILITY = {
     "SUPPORTED": "Trusted",
+    "SUPPORTS": "Trusted",
     "REFUTED": "Misinformation",
-    "MISLEADING": "Misleading",      # Change to "Misinformation" if DB has a strict 2-value constraint
-    "INCONCLUSIVE": "Inconclusive",  # Change to "Misinformation" or ask Person 3 to allow "Inconclusive"
+    "REFUTES": "Misinformation",
+    "MISLEADING": "Misinformation",
+    "INCONCLUSIVE": "Inconclusive",
 }
 
 
@@ -183,7 +185,10 @@ def verify_claim(article):
 
         points.append({
             "point": output.claim or article[:300],
-            "credibility": VERDICT_TO_CREDIBILITY.get(output.verdict, "Inconclusive"),
+            "credibility": VERDICT_TO_CREDIBILITY.get(
+                str(output.verdict or "").strip().upper(),
+                "Inconclusive",
+            ),
             "evidences": evidences,
             "evidenceSummary": (
                 output.clinical_explanation
