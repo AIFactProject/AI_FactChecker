@@ -389,7 +389,7 @@ export function VerifyPage({
               </p>
               <button
                 className="primary-btn"
-                disabled={!claim.trim() || processing || isExtractingImage || isExtractingUrl || (claimId == null && userRole != null && historyItems != null && userRole.maxStoredClaim < historyItems.length)}
+                disabled={!claim.trim() || processing || isExtractingImage || isExtractingUrl || (claimId == null && userRole != null && historyItems != null && userRole.maxStoredClaim != 0 && userRole.maxStoredClaim <= historyItems.length)}
                 onClick={claimId ? () => setConfirmAnalysis(true) : handleAnalyse}
               >
                 {processing ? "Analysing..." : "Analyse content"}{" "}

@@ -35,10 +35,9 @@ export function HistorySidebar({
 
   // Determine the score indicator colour.
   const getScoreTone = (score: number): ScoreTone => {
-      if (score === 0) return "gray";
-      if (score <= 0.20) return "red";
-      if (score <= 0.50) return "amber";
-      if (score <= 0.65) return "gray";
+      if (score == 0.5) return "gray";
+      if (score <= 0.30) return "red";
+      if (score <= 0.70) return "amber";
       return "green";
   };
 
@@ -317,7 +316,12 @@ export function HistorySidebar({
                     }
 
                     <div className="history-limit">
-                        <strong>{historyItems?.length ?? "0"} of {userRole?.maxStoredClaim ?? "4"} checks saved</strong>
+                        <strong>
+                            {historyItems?.length ?? "0"}
+                            {userRole?.maxStoredClaim === 0
+                                ? " checks saved"
+                                : ` of ${userRole?.maxStoredClaim ?? "4"} checks saved`}
+                        </strong>
 
                         <div>
                             <i

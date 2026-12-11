@@ -249,22 +249,23 @@ const verdictMessage =
       <HistorySidebar navigate={navigate} active="previous" activeId={inputClaimId} historyItems={historyItems} onHistoryChange={onHistoryChange} userRole={userRole} />
 
       <section className="document-panel">
-        <div className="result-toolbar">
+        {/* <div className="result-toolbar">
           <div>
-            {/* <button onClick={() => navigate("verify")}>‹</button>
-            <span>Analysis</span> */}
+            <button onClick={() => navigate("verify")}>‹</button>
+            <span>Analysis</span> }
           </div>
+          
           <div className="toolbar-actions">
             <button className="outline-icon" onClick={onEdit}>
               <Icon name="document" size={16} /> Edit
             </button>
-            {/*
+            {
             <button className="outline-icon">
               <Icon name="external" size={16} /> Share
             </button>
-              */}
+              }
           </div>
-        </div>
+        </div> */}
         {currentClaim != null && (
           <div className="document-content">
             <div className="doc-meta">
@@ -275,6 +276,9 @@ const verdictMessage =
                 hour: "2-digit",
                 minute: "2-digit",
                 hour12: true})}</small>
+                <button className="outline-icon" onClick={onEdit}>
+                    <Icon name="document" size={16} /> Edit
+                </button>
             </div>
             <h1>{currentClaim.title}</h1>
             <div className="document-text">
@@ -368,7 +372,6 @@ const verdictMessage =
             <div className="assessment-header">
 
               <span>AI assessment</span>
-              <button>•••</button>
             </div>
             <div className="verdict-card">
               <div className="verdict-top">
@@ -384,7 +387,7 @@ const verdictMessage =
                 {currentClaim.summary}
               </p>
               <small>
-                <Icon name="clock" size={14} /> {currentClaim.sourcesCount} sources reviewed · Updated just now
+                <Icon name="clock" size={14} /> {currentClaim.sourcesCount} sources reviewed
               </small>
             </div>
             <div className="breakdown-title">

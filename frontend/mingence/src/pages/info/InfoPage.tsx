@@ -33,9 +33,6 @@ export function InfoPage({ page, navigate }: { page: Page; navigate: (p: Page) =
           <a href="mailto:mingence.services@gmail.com">mingence.services@gmail.com</a>
           <small>We aim to respond within five working days.</small>
         </div>
-        <button className="outline-btn" onClick={() => navigate("home")}>
-          Return home
-        </button>
       </ContentPage>
     );
   if (page === "privacy")
@@ -70,8 +67,8 @@ export function InfoPage({ page, navigate }: { page: Page; navigate: (p: Page) =
       <p className="legal-date">Last updated: 6 Oct 2026</p>
       <h2>Educational service</h2>
       <p>
-        Mingence is a student project. Its AI-assisted assessments support research and critical
-        thinking but do not replace professional, legal, medical or academic advice.
+        Mingence is a student project. Its AI-assisted assessments are intended to support research, learning, and critical thinking.
+        The verification results should not be treated as definitive conclusions or substitutes for professional, legal, medical, or academic advice.
       </p>
       <h2>Responsible use</h2>
       <p>
