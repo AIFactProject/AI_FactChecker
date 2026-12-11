@@ -8,6 +8,7 @@ from .schemas import ClaimExtractionResult
 from html.parser import HTMLParser
 import urllib.request
 from .gemini_helper import call_gemini_with_retry
+from difflib import get_close_matches
 
 # Load GEMINI_API_KEY from ai_core/.env
 from pathlib import Path
@@ -105,8 +106,7 @@ You are a precision NLP Claim Decomposition and Named Entity Recognition engine 
 
 Analyze the numbered sentences below and perform three strict tasks:
 1. CHECK-WORTHINESS FILTERING: Ignore opinions, value judgments, questions, or vague commentary (e.g., "I think healthcare is too expensive"). Only keep sentences containing verifiable factual claims.
-2. ATOMIC CLAIM DECOMPOSITION: Split compound factual sentences into separate, standalone atomic claims. Resolve all pronouns ("it", "they", "this supplement") so each claim makes complete sense on its own without needing the rest of the article. Return at most {max_claims} primary check-worthy claims.
-3. ENTITY EXTRACTION: For each atomic claim, extract structured entities into:
+2. ATOMIC CLAIM DECOMPOSITION: Split compound factual sentences into separate, standalone atomic claims. Resolve all pronouns ("it", "they", "this supplement") so each atomic_claim makes complete sense on its own without needing the rest of the article, while copying original_sentence character-for-character from the numbered sentences above without rewording or reordering phrases. Return at most {max_claims} primary check-worthy claims.3. ENTITY EXTRACTION: For each atomic claim, extract structured entities into:
    - diseases (conditions, viruses, symptoms)
    - drugs_or_chemicals (medications, supplements, foods, interventions)
    - dosages (amounts, frequencies, timeframes)
@@ -135,6 +135,15 @@ If the user submits a factual yes/no question (e.g., 'Can vitamin C shorten a co
     for claim_obj in result.claims:
         if not claim_obj.check_worthy:
             continue
+
+        raw_orig = (claim_obj.original_sentence or "").strip()
+        if raw_orig in sentences:
+            claim_obj.original_sentence = raw_orig
+        elif sentences and raw_orig:
+            matches = get_close_matches(raw_orig, sentences, n=1, cutoff=0.6)
+            if matches:
+                claim_obj.original_sentence = matches[0]
+
         regex_dosages = extract_dosages_regex(claim_obj.atomic_claim)
         merged_dosages = list(dict.fromkeys(claim_obj.entities.dosages + regex_dosages))
         claim_obj.entities.dosages = merged_dosages
