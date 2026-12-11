@@ -62,6 +62,8 @@ class EvidenceChunk(BaseModel):
     rerank_score: Optional[float] = Field(
         default=None, ge=0.0, le=1.0, description="Cross-Encoder relevance probability (0.0 to 1.0) added by Person 2."
     )
+    authors: Optional[str] = None
+    title: Optional[str] = None
 
 
 #step3
@@ -85,6 +87,8 @@ class Citation(BaseModel):
     source_org: str = Field(..., description="Organization that published the cited evidence.")
     url: str = Field(..., description="Direct URL for the user to inspect the source.")
     quoted_passage: str = Field(..., description="Short, exact supporting quote from the chunk.")
+    authors: Optional[str] = None
+    title: Optional[str] = None
 
 
 #step6

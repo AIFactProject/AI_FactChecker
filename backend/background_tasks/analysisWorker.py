@@ -2,11 +2,13 @@
 #import random
 #import re
 #import time
-
+import os
 from user_database.userDB import connect_to_database
 from common.encryption import encryption, decryption
 from api_log.logging import insert_api_log
 from ai_core.verifier import verify_claims as run_ai_verifications
+
+MAX_CLAIMS_PER_SUBMISSION = int(os.getenv("MAX_CLAIMS_PER_SUBMISSION", "5"))
 
 # Map AI Core verdicts to Person 3's credibility labels.
 # Update the values if Person 3 confirms the DB accepts all 4 labels directly.
@@ -167,34 +169,57 @@ def compute_trust_score(nli_probs: dict) -> float:
 
 
 def verify_claim(article):
-    outputs = run_ai_verifications(article, max_claims=3)
+    outputs = run_ai_verifications(article, max_claims=MAX_CLAIMS_PER_SUBMISSION)
 
     points = []
     scores = []
     summaries = []
 
     for output in outputs:
+        credibility = VERDICT_TO_CREDIBILITY.get(
+            str(output.verdict or "").strip().upper(),
+            "Inconclusive",
+        )
+
         evidences = []
         for index, cit in enumerate(output.citations, start=1):
+            authors = (getattr(cit, "authors", None) or cit.source_org or "Unknown Authors").strip()
+            title = (getattr(cit, "title", None) or cit.source_org or "Untitled Source").strip()
+            url = (cit.url or "").strip()
+            article_reference = f"{authors}|{title}|{url}"
+
             source_label = f"[{cit.source_org}] " if cit.source_org else ""
             evidences.append({
                 "evidenceOrder": index,
                 "evidence": f"{source_label}{cit.quoted_passage or 'Evidence excerpt unavailable.'}",
-                "articleReference": cit.url or "Source URL unavailable",
+                "articleReference": article_reference,
             })
+
+        raw_explanation = (
+            output.clinical_explanation
+            or output.general_summary
+            or ""
+        ).strip()
+
+        lower_exp = raw_explanation.lower()
+        if (
+            credibility == "Inconclusive"
+            or "relevance threshold" in lower_exp
+            or "query rewrite" in lower_exp
+            or "grounding guardrails" in lower_exp
+        ):
+            evidence_summary = (
+                "No sufficient evidence was found in the reviewed sources "
+                "to confirm or refute this claim."
+            )
+        else:
+            evidence_summary = raw_explanation or "No detailed explanation available."
 
         points.append({
             "point": output.claim or article[:300],
-            "credibility": VERDICT_TO_CREDIBILITY.get(
-                str(output.verdict or "").strip().upper(),
-                "Inconclusive",
-            ),
+            "credibility": credibility,
             "evidences": evidences,
-            "evidenceSummary": (
-                output.clinical_explanation
-                or output.general_summary
-                or "No detailed explanation available."
-            ),
+            "evidenceSummary": evidence_summary,
         })
 
         scores.append(compute_trust_score(output.nli_probabilities))
