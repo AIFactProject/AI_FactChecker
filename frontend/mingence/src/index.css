@@ -3091,3 +3091,12 @@ footer {
         transform: rotate(360deg);
     }
 }
+
+.document-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.document-text mark {
+    white-space: inherit;
+}

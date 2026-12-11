@@ -277,30 +277,32 @@ const verdictMessage =
                 hour12: true})}</small>
             </div>
             <h1>{currentClaim.title}</h1>
-
-            {currentClaim.claim.map((claim, index) => {
-              const className =
-                  claim.credibility === "Misinformation"
-                      ? "misinformation"
-                      : claim.credibility === "Trusted"
-                          ? "supported"
-                          : "";
-
-              return (
-                  <p key={index}>
-                      {className && claim.splitOrder !== -1 ? (
-                          <mark
-                              className={className}
-                              onClick={() => setSelected(claim.splitOrder)}
-                          >
-                              {claim.point}
-                          </mark>
-                      ) : (
-                          claim.point
-                      )}
-                  </p>
-              );
-            })}
+            <div className="document-text">
+                {currentClaim.claim.map((claim, index) => {
+                    const className =
+                    claim.credibility === "Misinformation"
+                    ? "misinformation"
+                    : claim.credibility === "Trusted"
+                    ? "supported"
+                    : claim.credibility === "Inconclusive" 
+                    ? "inconclusive" : "";
+                    
+                    return (
+                        <span key={index}>
+                            {claim.splitOrder !== -1 ? (
+                                <mark
+                                className={className}
+                                onClick={() => setSelected(claim.splitOrder)}
+                                >
+                                    {claim.point}
+                                </mark>
+                            ) : (
+                                claim.point
+                            )}
+                        </span>
+                    );
+                })}
+            </div>
             <div className="legend">
               <span>
                 <i className="green" /> Supported

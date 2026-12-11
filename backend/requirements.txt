@@ -15,4 +15,3 @@ chromadb
 requests
 rank_bm25
 pandas
-rank-bm25
