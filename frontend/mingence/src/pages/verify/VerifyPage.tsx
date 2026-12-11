@@ -76,7 +76,7 @@ export function VerifyPage({
   
   const ads = getRandomAds(1)[0];
 
-  const wordLimit = 3000;
+  const wordLimit = 1500;
 
   useEffect(() => {
     let isMounted = true;
@@ -171,8 +171,6 @@ export function VerifyPage({
 
       const analysisId = submission.analysisId;
 
-      console.log("Analysis submitted:", submission);
-
       setClaimId(submission.inputClaimId)
       // 2. Wait until the backend reports Completed or Failed.
       while (true) {
@@ -184,14 +182,9 @@ export function VerifyPage({
         setCurrentStatus(status);
         setProgress(STATUS_PROGRESS[status]);
 
-        console.log("Analysis status:", status);
-
         // 3. Stop polling when the analysis is completed.
         if (status === "Completed") {
           const result = await getAnalysis(analysisId);
-
-          // 4. Print the completed analysis result.
-          console.log("Analysis result:", result);
 
           onComplete(submission.inputClaimId);
           break;
@@ -260,7 +253,7 @@ export function VerifyPage({
     try {
       const response = await articleClaim(articleUrl.trim());
 
-      setClaim(response.claim);
+      setClaim(response.claim.slice(0, wordLimit));
 
     } catch (error: any) {
       console.error("Article extraction failed:", error);

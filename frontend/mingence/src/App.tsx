@@ -104,6 +104,7 @@ export default function App() {
             }
 
             const response = await getUserRole();
+
             if (active) {
                 setRole(response.role);
             }
@@ -113,8 +114,6 @@ export default function App() {
 
             if (active) {
                 setRole(null);
-                setUser(null);
-                signOut();
             }
 
         } finally {
@@ -122,7 +121,7 @@ export default function App() {
                 setRoleLoading(false);
             }
         }
-    }
+    };
 
     const handlePurchaseNewRole = ()  => {
         LoadUserRole(true);
@@ -222,6 +221,12 @@ export default function App() {
 
                     return current;
                 });
+            }
+
+            if (event === "SIGNED_OUT") {
+                setRole(null);
+                setRoleLoading(false);
+                navigate("home");
             }
         });
 

@@ -50,10 +50,8 @@ export async function apiGet<T>(
         }
     );
 
-
     if (response.status === 401) {
-        signOut();
-        window.location.href = "/";
+        await signOut();
         throw new Error("Session expired. Please log in again.");
     }
 

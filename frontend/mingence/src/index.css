@@ -1499,7 +1499,7 @@ footer {
   margin: 0 0 18px;
 }
 .document-content mark {
-  padding: 2px 2px;
+  padding: 0px 2px;
   border-radius: 3px;
   cursor: pointer;
   color: inherit;

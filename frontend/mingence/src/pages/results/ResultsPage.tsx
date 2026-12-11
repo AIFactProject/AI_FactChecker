@@ -203,7 +203,7 @@ export function ResultsPage({
 
 const score = currentClaim?.trustScore ?? null;
 
-const verdict = score === null
+const verdict = score === null || score == 0.5
   ? {
     tone: "",
     label: "NOT AVAILABLE"

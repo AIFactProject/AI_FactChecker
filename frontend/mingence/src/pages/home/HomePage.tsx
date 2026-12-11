@@ -273,7 +273,7 @@ export function HomePage({
           <AdSidebar />
         )}
       </div>
-      <Footer navigate={navigate} landing />
+      <Footer navigate={navigate} landing userRole={userRole} />
     </>
   );
 }
