@@ -102,6 +102,8 @@ def _ensure_csv_loaded() -> None:
                 "url": clean_row.get("URL") or f"https://pubmed.ncbi.nlm.nih.gov/{doc_id}/",
                 "pub_date": clean_row.get("Year") or "Unknown",
                 "study_type": clean_row.get("Tags") or "Medical Literature",
+                "authors": clean_row.get("Authors") or None,
+                "title": clean_row.get("Title") or None,
             })
 
     _corpus_chunks = loaded
@@ -150,6 +152,8 @@ def _search_local_csv(query: str, top_k: int = 25) -> List[EvidenceChunk]:
                 pub_date=item["pub_date"],
                 study_type=item["study_type"],
                 hybrid_score=norm_score,
+                authors=item.get("authors"),
+                title=item.get("title")
             )
         )
 
@@ -217,6 +221,21 @@ def _fetch_live_pubmed(query: str, max_articles: int = 8, top_k: int = 25) -> Li
             m.text for m in art.findall(".//MeshHeading/DescriptorName") if m.text
         ]
         study_type = ", ".join(mesh_tags[:4]) if mesh_tags else "PubMed Live Abstract"
+        article_title = "".join(art.itertext()).strip() if False else (
+            " ".join(t.strip() for t in art.findall(".//ArticleTitle//text()") if t.strip())
+        )
+        # Simpler XML element extraction without XPath text():
+        title_el = art.find(".//ArticleTitle")
+        article_title = ("".join(title_el.itertext()).strip() if title_el is not None else "") or None
+
+        author_names = []
+        for author in art.findall(".//AuthorList/Author"):
+            last_name = (author.findtext("LastName") or "").strip()
+            fore_name = (author.findtext("ForeName") or author.findtext("Initials") or "").strip()
+            full_name = f"{fore_name} {last_name}".strip() or last_name
+            if full_name:
+                author_names.append(full_name)
+        article_authors = ", ".join(author_names) if author_names else None
 
         for chunk_idx, chunk_text in enumerate(_split_abstract(abstract)):
             rank_score = round(1.0 / (1.0 + 0.05 * len(chunks)), 4)
@@ -229,6 +248,8 @@ def _fetch_live_pubmed(query: str, max_articles: int = 8, top_k: int = 25) -> Li
                     pub_date=str(year),
                     study_type=study_type,
                     hybrid_score=rank_score,
+                    authors=article_authors,
+                    title=article_title
                 )
             )
             if len(chunks) >= top_k:

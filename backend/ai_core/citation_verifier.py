@@ -120,6 +120,8 @@ def verify_citations(output, reranked_chunks, min_overlap=0.20):
         real_chunk = valid_map[cit.chunk_id]
         cit.source_org = real_chunk.source_org
         cit.url = real_chunk.url
+        cit.authors = real_chunk.authors
+        cit.title = real_chunk.title
         # If the LLM fabricated a quote, replace with the opening excerpt of the real chunk
         if not _quote_matches_chunk(cit.quoted_passage, real_chunk.text):
             cit.quoted_passage = real_chunk.text[:220].strip() + "..."

@@ -118,38 +118,48 @@ export function ResultsPage({
     }
 
     function Evidence({
-    articleReference,
-    text
+        articleReference,
+        text
     }: {
-    articleReference: string;
-    text: string;
+        articleReference: string;
+        text: string;
     }) {
-    const source = (() => {
-        try {
-            return new URL(articleReference).hostname.replace(/^www\./, "");
-        } catch {
-            return articleReference;
-        }
-    })();
+        const parts = articleReference.split("|");
+        const hasPipeFormat = parts.length >= 3;
 
-    return (
-        <article className="evidence-card">
-            <div>
-                <strong>{source}</strong>
-                <a
-                    href={articleReference}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="Open article source"
-                >
-                    <Icon name="external" size={15} />
-                </a>
-            </div>
+        const authors = hasPipeFormat ? parts[0].trim() : "";
+        const title = hasPipeFormat ? parts[1].trim() : "";
+        const rawUrl = hasPipeFormat ? parts.slice(2).join("|").trim() : articleReference.trim();
 
-            <span>{articleReference}</span>
+        const source = (() => {
+            if (title) return title;
+            try {
+                return new URL(rawUrl).hostname.replace(/^www\./, "");
+            } catch {
+                return rawUrl;
+            }
+        })();
 
-            <p>“{text}”</p>
-        </article>
+        return (
+            <article className="evidence-card">
+                <div>
+                    <strong>{source}</strong>
+                    {rawUrl && (
+                        <a
+                            href={rawUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Open article source"
+                        >
+                            <Icon name="external" size={15} />
+                        </a>
+                    )}
+                </div>
+
+                <span>{authors ? `${authors} · ${rawUrl}` : rawUrl}</span>
+
+                <p>“{text}”</p>
+            </article>
         );
     }
 
