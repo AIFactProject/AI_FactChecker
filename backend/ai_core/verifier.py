@@ -58,9 +58,9 @@ def verify_claim(raw_input: str) -> VerificationOutput:
 
 def verify_claims(raw_input: str, max_claims: int = 3) -> list[VerificationOutput]:
     """
-    Extracts up to `max_claims` check-worthy atomic claims via `extract_claims_and_entities`
-    and verifies each `.atomic_claim` through `verify_claim()`. Falls back to
-    `[verify_claim(cleaned_input)]` if extraction yields nothing or fails.
+    Extracts up to `max_claims` check-worthy atomic claims via `extract_claims_and_entities`,
+    verifies each `.atomic_claim` through `verify_claim()`, and restores each claim's
+    verbatim `original_sentence` on `output.claim` for accurate input text mapping.
     """
     cleaned_input = (raw_input or "").strip()
     if not cleaned_input:
@@ -75,35 +75,43 @@ def verify_claims(raw_input: str, max_claims: int = 3) -> list[VerificationOutpu
         print(f"[AI Core] Multi-claim extraction failed for '{cleaned_input[:80]}': {exc}")
         return [verify_claim(cleaned_input)]
 
-    unique_claims: list[str] = []
+    claim_pairs: list[tuple[str, str]] = []
     seen: set[str] = set()
     for item in raw_claims:
         if hasattr(item, "check_worthy") and not item.check_worthy:
             continue
         if isinstance(item, str):
-            claim_text = item.strip()
+            atomic_text = item.strip()
+            orig_text = item.strip()
         else:
-            claim_text = str(
+            atomic_text = str(
                 getattr(item, "atomic_claim", None)
                 or getattr(item, "claim", None)
                 or ""
             ).strip()
+            orig_text = str(
+                getattr(item, "original_sentence", None)
+                or atomic_text
+            ).strip()
 
-        normalized = claim_text.lower()
-        if claim_text and normalized not in seen:
+        normalized = atomic_text.lower()
+        if atomic_text and normalized not in seen:
             seen.add(normalized)
-            unique_claims.append(claim_text)
-        if len(unique_claims) >= max_claims:
+            claim_pairs.append((atomic_text, orig_text))
+        if len(claim_pairs) >= max_claims:
             break
 
-    if not unique_claims:
+    if not claim_pairs:
         return [verify_claim(cleaned_input)]
 
     results: list[VerificationOutput] = []
-    for single_claim in unique_claims:
+    for atomic_claim, orig_sentence in claim_pairs:
         try:
-            results.append(verify_claim(single_claim))
+            output = verify_claim(atomic_claim)
+            if orig_sentence:
+                output.claim = orig_sentence
+            results.append(output)
         except Exception as exc:
-            print(f"[AI Core] Failed verifying claim '{single_claim[:60]}': {exc}")
+            print(f"[AI Core] Failed verifying claim '{atomic_claim[:60]}': {exc}")
 
     return results if results else [verify_claim(cleaned_input)]
