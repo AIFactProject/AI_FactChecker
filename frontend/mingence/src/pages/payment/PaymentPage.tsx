@@ -25,9 +25,9 @@ export function PaymentPage({
     <main className="payment-page">
       <div className="payment-shell">
         <section className="checkout-card">
-          <span className="simulation-badge">SIMULATED CHECKOUT · NO CHARGE WILL BE MADE</span>
+          <span className="simulation-badge">CHECKOUT</span>
           <h1>Complete your upgrade</h1>
-          <p>Use any realistic test details to preview the payment experience.</p>
+          <p>Payment Details.</p>
           <form onSubmit={pay}>
             <label>
               Name on card
@@ -48,7 +48,7 @@ export function PaymentPage({
               </label>
             </div>
             <button className="primary-btn auth-submit" disabled={busy}>
-              {busy ? "Simulating payment..." : `Simulate $${price} payment`}
+              {busy ? "payment..." : `$${price} payment`}
             </button>
           </form>
           <button className="back-link" onClick={() => navigate("pricing")}>
@@ -69,7 +69,7 @@ export function PaymentPage({
             <span>Total due today</span>
             <strong>${price}.00</strong>
           </div>
-          <small>This is a simulation. No payment information is stored or processed.</small>
+          <small>No payment information is stored.</small>
         </aside>
       </div>
     </main>
@@ -115,10 +115,10 @@ export function PaymentSuccess({
         <span className="success-icon">
           <Icon name="check" size={27} />
         </span>
-        <span className="simulation-badge">SIMULATION COMPLETE</span>
-        <h1>Your {plan.title} preview is ready.</h1>
+        <span className="simulation-badge">PAYMENT COMPLETE</span>
+        <h1>Your {plan.title} is ready.</h1>
         <p>
-          The simulated payment succeeded. No charge was made and your account plan was not changed.
+          The payment succeeded. Your account plan has changed.
         </p>
         <button className="primary-btn" onClick={() => navigate("verify")}>
           Continue to verification <Icon name="arrow" size={17} />
