@@ -101,9 +101,9 @@ export function ResultsPage({
         return (
             <article className="evidence-card locked">
                 <div className="locked-blur">
-                    <strong>{evidence.articleReference}</strong>
+                    {/* <strong>{evidence.articleReference}</strong> */}
                     <span>Trusted research source</span>
-                    <p>{evidence.evidence}</p>
+                    {/* <p>{evidence.evidence}</p> */}
                 </div>
 
                 <div className="lock-cover">

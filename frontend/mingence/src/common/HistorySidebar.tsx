@@ -328,8 +328,8 @@ export function HistorySidebar({
                                 style={{
                                     width: `${Math.min(
                                         100,
-                                        ((historyItems?.length ?? 0) /
-                                        (userRole?.maxStoredClaim || 4)) * 100
+                                        (userRole?.maxStoredClaim === 0 ? 100 : ((historyItems?.length ?? 0) /
+                                        (userRole?.maxStoredClaim || 4)) * 100)
                                     )}%`
                                 }}
                             />
