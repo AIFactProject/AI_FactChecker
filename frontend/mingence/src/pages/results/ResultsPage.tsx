@@ -156,7 +156,7 @@ export function ResultsPage({
                     )}
                 </div>
 
-                <span>{authors ? `${authors} · ${rawUrl}` : rawUrl}</span>
+                <span>{authors ? authors : rawUrl}</span>
 
                 <p>“{text}”</p>
             </article>
