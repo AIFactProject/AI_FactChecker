@@ -371,7 +371,20 @@ def get_analysis(
                                                   articleReference = articleRef))
 
                     upperText = str.upper(point_text)
-                    search = upperClaim.find(upperText)
+                    search = upperClaim.find(upperText) if upperText else -1
+
+                    if search != -1:
+                        splits.append(
+                            SplitStatement(
+                                point=claim[search:search + len(upperText)],
+                                credibility=credibility,
+                                startIndex=search,
+                                endIndex=search + len(upperText),
+                                evidences=sorted(evidences, key=lambda x: x.evidenceOrder),
+                                splitOrder=-1,
+                                evidenceSummary=point_summary,
+                            )
+                        )
 
                     splits.append(
                         SplitStatement(point = point_text, 
@@ -397,6 +410,8 @@ def get_analysis(
                 cursor = 0
 
                 for split in splits:
+                    if split.startIndex < cursor:
+                        continue
                     if split.startIndex > cursor:
                         completed_splits.append(
                             SplitStatement(
@@ -413,7 +428,7 @@ def get_analysis(
                     # Append existing split
                     completed_splits.append(split)
 
-                    cursor = split.endIndex
+                    cursor = max(cursor, split.endIndex)
 
                 if cursor < len(claim):
                     completed_splits.append(
