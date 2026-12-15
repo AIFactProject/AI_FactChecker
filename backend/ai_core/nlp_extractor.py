@@ -12,7 +12,6 @@ from difflib import get_close_matches
 
 # Load GEMINI_API_KEY from ai_core/.env
 from pathlib import Path
-from dotenv import load_dotenv
 
 # Loads backend/ai_core/.env locally; on Render, OS env vars take precedence automatically
 load_dotenv(Path(__file__).resolve().parent / ".env")
@@ -106,7 +105,8 @@ You are a precision NLP Claim Decomposition and Named Entity Recognition engine 
 
 Analyze the numbered sentences below and perform three strict tasks:
 1. CHECK-WORTHINESS FILTERING: Ignore opinions, value judgments, questions, or vague commentary (e.g., "I think healthcare is too expensive"). Only keep sentences containing verifiable factual claims.
-2. ATOMIC CLAIM DECOMPOSITION: Split compound factual sentences into separate, standalone atomic claims. Resolve all pronouns ("it", "they", "this supplement") so each atomic_claim makes complete sense on its own without needing the rest of the article, while copying original_sentence character-for-character from the numbered sentences above without rewording or reordering phrases. Return at most {max_claims} primary check-worthy claims.3. ENTITY EXTRACTION: For each atomic claim, extract structured entities into:
+2. ATOMIC CLAIM DECOMPOSITION: Split compound factual sentences into separate, standalone atomic claims. Resolve all pronouns ("it", "they", "this supplement") so each atomic_claim makes complete sense on its own without needing the rest of the article, while copying original_sentence character-for-character from the numbered sentences above without rewording or reordering phrases. Return at most {max_claims} primary check-worthy claims.
+3. ENTITY EXTRACTION: For each atomic claim, extract structured entities into:
    - diseases (conditions, viruses, symptoms)
    - drugs_or_chemicals (medications, supplements, foods, interventions)
    - dosages (amounts, frequencies, timeframes)
