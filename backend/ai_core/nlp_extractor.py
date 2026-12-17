@@ -105,7 +105,7 @@ You are a precision NLP Claim Decomposition and Named Entity Recognition engine 
 
 Analyze the numbered sentences below and perform three strict tasks:
 1. CHECK-WORTHINESS FILTERING: Ignore opinions, value judgments, questions, or vague commentary (e.g., "I think healthcare is too expensive"). Only keep sentences containing verifiable factual claims.
-2. ATOMIC CLAIM DECOMPOSITION: Split compound factual sentences into separate, standalone atomic claims. Resolve all pronouns ("it", "they", "this supplement") so each atomic_claim makes complete sense on its own without needing the rest of the article, while copying original_sentence character-for-character from the numbered sentences above without rewording or reordering phrases. Return at most {max_claims} primary check-worthy claims.
+2. ATOMIC CLAIM DECOMPOSITION: Split compound factual sentences into separate, standalone atomic claims. Resolve all pronouns ("it", "they", "this supplement") so each atomic_claim makes complete sense on its own without needing the rest of the article, while copying original_sentence character-for-character from the numbered sentences above without rewording or reordering phrases. Return at most {max_claims} primary check-worthy claims.For each claim, also provide `source_text`: copy the exact substring character-for-character from `original_sentence` that corresponds to this atomic claim—do NOT rephrase, paraphrase, or alter punctuation in `source_text`. Return at most {max_claims} primary check-worthy claims.
 3. ENTITY EXTRACTION: For each atomic claim, extract structured entities into:
    - diseases (conditions, viruses, symptoms)
    - drugs_or_chemicals (medications, supplements, foods, interventions)
@@ -143,6 +143,15 @@ If the user submits a factual yes/no question (e.g., 'Can vitamin C shorten a co
             matches = get_close_matches(raw_orig, sentences, n=1, cutoff=0.6)
             if matches:
                 claim_obj.original_sentence = matches[0]
+        raw_source = (getattr(claim_obj, "source_text", "") or "").strip()
+        raw_source = re.sub(
+            r",?\s*\b(and|but|while|whereas|or|so)\s*$",
+            "",
+            raw_source,
+            flags=re.IGNORECASE,
+        ).strip(" ,")
+        if not raw_source:
+            claim_obj.source_text = claim_obj.original_sentence or claim_obj.atomic_claim
 
         regex_dosages = extract_dosages_regex(claim_obj.atomic_claim)
         merged_dosages = list(dict.fromkeys(claim_obj.entities.dosages + regex_dosages))

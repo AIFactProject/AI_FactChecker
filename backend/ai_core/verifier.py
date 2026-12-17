@@ -41,6 +41,8 @@ def verify_claim(raw_input: str) -> VerificationOutput:
             raise RuntimeError("CRAG graph completed without producing final_output.")
         return output
     except Exception as exc:
+        import traceback
+        traceback.print_exc()
         print(f"[AI Core Error] Pipeline failed for input '{cleaned_input[:80]}': {exc}")
         return VerificationOutput(
             claim=cleaned_input,
@@ -75,7 +77,7 @@ def verify_claims(raw_input: str, max_claims: int = 3) -> list[VerificationOutpu
         print(f"[AI Core] Multi-claim extraction failed for '{cleaned_input[:80]}': {exc}")
         return [verify_claim(cleaned_input)]
 
-    claim_pairs: list[tuple[str, str]] = []
+    claim_tuples: list[tuple[str, str, str]] = []
     seen: set[str] = set()
     for item in raw_claims:
         if hasattr(item, "check_worthy") and not item.check_worthy:
@@ -83,6 +85,7 @@ def verify_claims(raw_input: str, max_claims: int = 3) -> list[VerificationOutpu
         if isinstance(item, str):
             atomic_text = item.strip()
             orig_text = item.strip()
+            src_text = item.strip()
         else:
             atomic_text = str(
                 getattr(item, "atomic_claim", None)
@@ -93,23 +96,28 @@ def verify_claims(raw_input: str, max_claims: int = 3) -> list[VerificationOutpu
                 getattr(item, "original_sentence", None)
                 or atomic_text
             ).strip()
+            src_text = str(
+                getattr(item, "source_text", None)
+                or orig_text
+                or atomic_text
+            ).strip()
 
         normalized = atomic_text.lower()
         if atomic_text and normalized not in seen:
             seen.add(normalized)
-            claim_pairs.append((atomic_text, orig_text))
-        if len(claim_pairs) >= max_claims:
+            claim_tuples.append((atomic_text, orig_text, src_text))
+        if len(claim_tuples) >= max_claims:
             break
 
-    if not claim_pairs:
+    if not claim_tuples:
         return [verify_claim(cleaned_input)]
 
     results: list[VerificationOutput] = []
-    for atomic_claim, orig_sentence in claim_pairs:
+    for atomic_claim, orig_sentence, src_text in claim_tuples:
         try:
             output = verify_claim(atomic_claim)
-            if orig_sentence:
-                output.claim = orig_sentence
+            output.claim = atomic_claim or orig_sentence
+            output.source_text = src_text or orig_sentence
             results.append(output)
         except Exception as exc:
             print(f"[AI Core] Failed verifying claim '{atomic_claim[:60]}': {exc}")
