@@ -29,6 +29,10 @@ class BiomedicalEntities(BaseModel):
 class AtomicClaim(BaseModel):
     """A single, standalone, verifiable factual claim decomposed from an article."""
     original_sentence: str = Field(..., description="The exact source sentence from the article.")
+    source_text: str = Field(
+        default="",
+        description="Exact substring copied verbatim from the source sentence without rephrasing (used for highlighting).",
+    )
     atomic_claim: str = Field(
         ...,
         description="A self-contained factual assertion with all pronouns (it/they/this) resolved.",
@@ -116,6 +120,10 @@ class CitationAudit(BaseModel):
 class VerificationOutput(BaseModel):
     """Contract 2: What Person 2 (AI Core) hands to Person 3 (FastAPI / React UI)."""
     claim: str = Field(..., description="The atomic factual claim that was verified.")
+    source_text: Optional[str] = Field(
+        default=None,
+        description="Exact verbatim substring from the input text for UI highlighting.",
+    )
     verdict: Literal["SUPPORTED", "REFUTED", "MISLEADING", "INCONCLUSIVE"] = Field(
         ..., description="Final categorical assessment grounded in retrieved evidence."
     )

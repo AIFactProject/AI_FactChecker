@@ -215,6 +215,12 @@ def verify_claim(article):
         else:
             evidence_summary = raw_explanation or "No detailed explanation available."
 
+        src_text = (
+            getattr(output, "source_text", None)
+            or output.claim
+            or article[:300]
+        ).strip()
+
         points.append({
             "point": output.claim or article[:300],
             "credibility": credibility,
@@ -284,9 +290,17 @@ def save_analysis_result(
             # Insert AnalysisPoint records.
             for point in result["points"]:
 
+                raw_point = (point.get("point") or "").strip()
+                raw_source = (point.get("sourceText") or "").strip()
+
+                if raw_source and raw_source != raw_point:
+                    combined_point_text = f"{raw_source} ||| {raw_point}"
+                else:
+                    combined_point_text = raw_point
+
                 encrypted_point = encryption(
                     encrypted_key,
-                    point["point"],
+                    combined_point_text,
                 )
 
                 evidenceSummary = encryption(encrypted_key, point["evidenceSummary"])

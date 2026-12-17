@@ -221,9 +221,9 @@ def _fetch_live_pubmed(query: str, max_articles: int = 8, top_k: int = 25) -> Li
             m.text for m in art.findall(".//MeshHeading/DescriptorName") if m.text
         ]
         study_type = ", ".join(mesh_tags[:4]) if mesh_tags else "PubMed Live Abstract"
-        article_title = "".join(art.itertext()).strip() if False else (
-            " ".join(t.strip() for t in art.findall(".//ArticleTitle//text()") if t.strip())
-        )
+        # article_title = "".join(art.itertext()).strip() if False else (
+        #     " ".join(t.strip() for t in art.findall(".//ArticleTitle//text()") if t.strip())
+        # )
         # Simpler XML element extraction without XPath text():
         title_el = art.find(".//ArticleTitle")
         article_title = ("".join(title_el.itertext()).strip() if title_el is not None else "") or None

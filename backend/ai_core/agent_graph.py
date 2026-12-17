@@ -212,20 +212,20 @@ def rewrite_query_node(state: GraphState):
     )
 
     prompt = f"""
-You are a search query optimization specialist for an academic and evidence-based fact-checking system.
-The previous search query failed to retrieve relevant evidence chunks.
+                You are a search query optimization specialist for an academic and evidence-based fact-checking system.
+                The previous search query failed to retrieve relevant evidence chunks.
 
-Original claim: {state["active_claim"]}
-Previous search query: {state["search_query"]}
-Extracted entities: {state["entities"]}
-Retry attempt: {new_count} of {MAX_REWRITES}
+                Original claim: {state["active_claim"]}
+                Previous search query: {state["search_query"]}
+                Extracted entities: {state["entities"]}
+                Retry attempt: {new_count} of {MAX_REWRITES}
 
-Rewrite the query into concise, authoritative search keywords:
-- For medical/health claims, translate layperson phrasing into formal clinical and MeSH terminology
-  (example: "heart attack from energy drinks" becomes "caffeine taurine acute myocardial infarction arrhythmia").
-- For other domains, translate slang or casual phrasing into formal research, policy, or scientific terminology.
-- Remove filler words and focus on core interventions, outcomes, and technical terms.
-"""
+                Rewrite the query into concise, authoritative search keywords:
+                - For medical/health claims, translate layperson phrasing into formal clinical and MeSH terminology
+                (example: "heart attack from energy drinks" becomes "caffeine taurine acute myocardial infarction arrhythmia").
+                - For other domains, translate slang or casual phrasing into formal research, policy, or scientific terminology.
+                - Remove filler words and focus on core interventions, outcomes, and technical terms.
+                """
 
     response = call_gemini_with_retry(
         client,
@@ -306,27 +306,27 @@ def generate_verdict_node(state: GraphState):
     calibrated_confidence = round(float(nli_scores[top_nli_label]), 4)
 
     prompt = f"""
-You are a rigorous, evidence-grounded Fact Verification Synthesizer.
+            You are a rigorous, evidence-grounded Fact Verification Synthesizer.
 
-CLAIM TO VERIFY:
-"{claim}"
+            CLAIM TO VERIFY:
+            "{claim}"
 
-SUPERVISED ML NLI STANCE PROBABILITIES (from fine-tuned DeBERTa model):
-- SUPPORTS: {nli_scores.get("SUPPORTS", 0.0)}
-- REFUTES: {nli_scores.get("REFUTES", 0.0)}
-- NOT_ENOUGH_INFO: {nli_scores.get("NOT_ENOUGH_INFO", 0.0)}
+            SUPERVISED ML NLI STANCE PROBABILITIES (from fine-tuned DeBERTa model):
+            - SUPPORTS: {nli_scores.get("SUPPORTS", 0.0)}
+            - REFUTES: {nli_scores.get("REFUTES", 0.0)}
+            - NOT_ENOUGH_INFO: {nli_scores.get("NOT_ENOUGH_INFO", 0.0)}
 
-RETRIEVED VERIFIED EVIDENCE CHUNKS (Top {len(chunks)}):
-{evidence_block}
+            RETRIEVED VERIFIED EVIDENCE CHUNKS (Top {len(chunks)}):
+            {evidence_block}
 
-STRICT INSTRUCTIONS:
-1. Base your assessment EXCLUSIVELY on the evidence chunks provided above. Do NOT introduce outside facts.
-2. Choose verdict from: "SUPPORTED", "REFUTED", "MISLEADING", or "INCONCLUSIVE".
-   - Use the NLI probabilities and evidence content together. Use "MISLEADING" if the evidence partially relates to the topic but contradicts exaggerated or causal parts of the claim.
-3. Write `general_summary`: 2 to 3 clear, plain-language sentences for everyday citizens with no jargon. Only state facts explicitly present in the provided passage(s). Do NOT mention study designs, sample sizes, limitations, or general background advice unless those exact details appear in the retrieved text.
-4. Write `clinical_explanation`: A detailed technical synthesis for researchers and journalists covering study designs, sample sizes, nuances, and limitations. Every factual statement MUST include an exact inline citation tag matching the provided IDs, such as [pmid_36070894_c1]. Only state facts explicitly present in the provided passage(s). Do NOT mention study designs, sample sizes, limitations, or general background advice unless those exact details appear in the retrieved text.
-5. Populate `citations`: Include only chunks you actually cited. Copy `chunk_id`, `source_org`, and `url` verbatim from the chunks above, and include a short exact `quoted_passage` from that chunk.
-"""
+            STRICT INSTRUCTIONS:
+            1. Base your assessment EXCLUSIVELY on the evidence chunks provided above. Do NOT introduce outside facts.
+            2. Choose verdict from: "SUPPORTED", "REFUTED", "MISLEADING", or "INCONCLUSIVE".
+            - Use the NLI probabilities and evidence content together. Use "MISLEADING" if the evidence partially relates to the topic but contradicts exaggerated or causal parts of the claim.
+            3. Write `general_summary`: 2 to 3 clear, plain-language sentences for everyday citizens with no jargon. Only state facts explicitly present in the provided passage(s). Do NOT mention study designs, sample sizes, limitations, or general background advice unless those exact details appear in the retrieved text.
+            4. Write `clinical_explanation`: A detailed technical synthesis for researchers and journalists covering study designs, sample sizes, nuances, and limitations. Every factual statement MUST include an exact inline citation tag matching the provided IDs, such as [pmid_36070894_c1]. Only state facts explicitly present in the provided passage(s). Do NOT mention study designs, sample sizes, limitations, or general background advice unless those exact details appear in the retrieved text.
+            5. Populate `citations`: Include only chunks you actually cited. Copy `chunk_id`, `source_org`, and `url` verbatim from the chunks above, and include a short exact `quoted_passage` from that chunk.
+            """
 
     response = call_gemini_with_retry(
         client,

@@ -7,6 +7,58 @@ import type { ClaimResultResponse, ClaimResultStatement, ClaimResultEvidence } f
 import { getClaimResult } from "../../api/request/resultApi";
 import type { RoleItem } from "../../models/roleModel";
 
+function formatEvidenceSummary(
+  summary: string,
+  evidences: ClaimResultEvidence[]
+): string {
+  if (!summary) return "";
+
+  const pmidToOrder = new Map<string, number>();
+  for (const ev of evidences) {
+    const match = ev.articleReference.match(/pubmed\.ncbi\.nlm\.nih\.gov\/(\d+)/i);
+    if (match && !pmidToOrder.has(match[1])) {
+      pmidToOrder.set(match[1], ev.evidenceOrder);
+    }
+  }
+
+  const chunkTokenRegex = /^(?:[a-z0-9]+_)+(?:chunk_?\d+|c\d+)$/i;
+
+  const formatted = summary.replace(/\[([^\]]+)\]/g, (fullMatch, inner: string) => {
+    const tokens = inner
+      .split(/[,;]+/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+
+    if (tokens.length === 0 || !tokens.every((t) => chunkTokenRegex.test(t))) {
+      return fullMatch;
+    }
+
+    const orders = new Set<number>();
+    for (const token of tokens) {
+      const idMatch = token.match(/(?:^|_)(\d+)_(?:chunk_?\d+|c\d+)$/i);
+      if (idMatch) {
+        const order = pmidToOrder.get(idMatch[1]);
+        if (order !== undefined) {
+          orders.add(order);
+        }
+      }
+    }
+
+    if (orders.size === 0) {
+      return "";
+    }
+
+    const sorted = Array.from(orders).sort((a, b) => a - b);
+    return `[${sorted.join(", ")}]`;
+  });
+
+  return formatted
+    .replace(/\s+([.,;:!?])/g, "$1")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+
 export function ResultsPage({ 
   inputClaimId,
   navigate, 
@@ -53,7 +105,7 @@ export function ResultsPage({
                         {split.credibility.toUpperCase()}
                     </span>
 
-                    <h3>{split.evidenceSummary}</h3>
+                    <h3>{formatEvidenceSummary(split.evidenceSummary, evidences)}</h3>
                 </div>
 
                 <div className="evidence-heading">
@@ -75,9 +127,10 @@ export function ResultsPage({
                         />
                     ) : (
                         <Evidence
-                            key={evidence.evidenceOrder}
-                            articleReference={evidence.articleReference}
-                            text={evidence.evidence}
+                          key={evidence.evidenceOrder}
+                          order={evidence.evidenceOrder}
+                          articleReference={evidence.articleReference}
+                          text={evidence.evidence}
                         />
                     )
                 ))}
@@ -118,11 +171,13 @@ export function ResultsPage({
     }
 
     function Evidence({
-        articleReference,
-        text
+      order,
+      articleReference,
+      text,
     }: {
-        articleReference: string;
-        text: string;
+      order: number;
+      articleReference: string;
+      text: string;
     }) {
         const parts = articleReference.split("|");
         const hasPipeFormat = parts.length >= 3;
@@ -143,7 +198,7 @@ export function ResultsPage({
         return (
             <article className="evidence-card">
                 <div>
-                    <strong>{source}</strong>
+                    <strong>[{order}] {source}</strong>
                     {rawUrl && (
                         <a
                             href={rawUrl}
@@ -223,11 +278,32 @@ const verdict = score === null || score == 0.5
             label: "MOSTLY SUPPORTED"
         };
 
-const assessedClaims = currentClaim?.claim.filter((item) => item.splitOrder !== -1) ?? [];
-const totalIdentified = assessedClaims.length;
+const uniqueClaims = Array.from(
+  new Map(
+    (currentClaim?.claim ?? [])
+      .filter((item) => item.splitOrder !== -1)
+      .map((item) => [item.splitOrder, item])
+  ).values()
+);
+
+const breakdownClaims: ClaimResultStatement[] =
+  (currentClaim as (ClaimResultResponse & { claims?: ClaimResultStatement[] }) | null)
+    ?.claims &&
+  ((currentClaim as (ClaimResultResponse & { claims?: ClaimResultStatement[] }) | null)
+    ?.claims?.length ?? 0) > 0
+    ? ((currentClaim as (ClaimResultResponse & { claims?: ClaimResultStatement[] }) | null)
+        ?.claims ?? [])
+    : uniqueClaims;
+
 const supported = currentClaim?.supportedCount ?? 0;
 const misinformation = currentClaim?.misinformationCount ?? 0;
-const inconclusive = currentClaim?.inconclusiveCount ?? Math.max(0, totalIdentified - supported - misinformation);
+const inconclusive = currentClaim?.inconclusiveCount ?? 0;
+const countSum = supported + misinformation + inconclusive;
+const totalIdentified = Math.max(
+  countSum,
+  breakdownClaims.length,
+  uniqueClaims.length
+);
 
 const verdictMessage =
     totalIdentified === 0
@@ -395,46 +471,42 @@ const verdictMessage =
               <strong>{selected === null ? "Select a claim" : `${selected + 1} of ${totalIdentified}`}</strong>
             </div>
             <div className="claim-list" aria-label="Claims identified">
-              {currentClaim.claim
-                .filter((item) => item.splitOrder !== -1)
-                .map((item) => (
-                    <div className="claim-list-item" key={item.splitOrder}>
-                        <button
-                            className={selected === item.splitOrder ? "selected" : ""}
-                            onClick={() =>
-                                setSelected((current) =>
-                                    current === item.splitOrder ? null : item.splitOrder
-                                )
-                            }
-                            aria-expanded={selected === item.splitOrder}
-                        >
-                            <span
-                                className={`status-dot ${
-                                    item.credibility === "Trusted" 
-                                        ? "green"
-                                        : item.credibility === "Misinformation"
-                                            ? "red"
-                                            : "gray"
-                                }`}
-                            />
-                            <span>
-                                <small>CLAIM {item.splitOrder + 1}</small>
-                                <strong>{item.point}</strong>
-                            </span>
-                            <Icon name="chevron" size={15} />
-                        </button>
+              {breakdownClaims.map((item, idx) => (
+                <div className="claim-list-item" key={item.splitOrder ?? idx}>
+                  <button
+                    className={selected === item.splitOrder ? "selected" : ""}
+                    onClick={() =>
+                      setSelected((current) =>
+                        current === item.splitOrder ? null : item.splitOrder
+                      )
+                    }
+                    aria-expanded={selected === item.splitOrder}
+                  >
+                    <span
+                      className={`status-dot ${
+                        item.credibility === "Trusted"
+                          ? "green"
+                          : item.credibility === "Misinformation"
+                            ? "red"
+                            : "gray"
+                      }`}
+                    />
+                    <span>
+                      <small>CLAIM {idx + 1}</small>
+                      <strong>{item.point}</strong>
+                    </span>
+                    <Icon name="chevron" size={15} />
+                  </button>
 
-                        {selected === item.splitOrder && (
-                            <ClaimBreakdown
-                                split={item}
-                                navigate={navigate}
-                            />
-                        )}
-                    </div>
-                ))}
+                  {selected === item.splitOrder && (
+                    <ClaimBreakdown split={item} navigate={navigate} />
+                  )}
+                </div>
+              ))}
             </div>
-        </div>
-      )}
+          </div>
+        )}    
+      
       </aside>
     </main>
   );

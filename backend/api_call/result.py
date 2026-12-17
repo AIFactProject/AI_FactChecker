@@ -1,4 +1,5 @@
 from dataclasses import dataclass, asdict
+import re
 import uuid
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -17,18 +18,203 @@ router = APIRouter(tags=["Result"])
 @dataclass
 class Evidence():
     evidenceOrder: int
-    evidence : str
-    articleReference : str
-    
+    evidence: str
+    articleReference: str
+
+
 @dataclass
 class SplitStatement():
     point: str
     credibility: str
-    startIndex : int
+    startIndex: int
     endIndex: int
     splitOrder: int
     evidenceSummary: str
-    evidences: []
+    evidences: list
+
+
+_STOPWORDS = {
+    "a", "an", "and", "are", "as", "at", "be", "been", "being", "by", "can",
+    "could", "do", "does", "for", "from", "had", "has", "have", "in", "into",
+    "is", "it", "its", "may", "might", "more", "most", "of", "on", "or",
+    "should", "such", "that", "the", "their", "these", "this", "those", "to",
+    "was", "were", "which", "while", "will", "with", "would", "also", "due",
+}
+
+
+def _normalize_token(word: str) -> str:
+    w = word.lower()
+    if len(w) > 5 and w.endswith("ing"):
+        return w[:-3]
+    if len(w) > 4 and w.endswith("ies"):
+        return w[:-3] + "y"
+    if len(w) > 4 and w.endswith("es"):
+        return w[:-2]
+    if len(w) > 3 and w.endswith("s"):
+        return w[:-1]
+    if len(w) > 4 and w.endswith("ed"):
+        return w[:-2]
+    return w
+
+
+def _content_tokens(text: str) -> set[str]:
+    raw_words = re.findall(r"[a-z0-9]+", (text or "").lower())
+    return {_normalize_token(w) for w in raw_words if w not in _STOPWORDS}
+
+
+def _find_span(full_text: str, target: str) -> tuple[int, int] | None:
+    if not full_text or not target:
+        return None
+    cleaned = re.sub(r"\s+", " ", target).strip()
+    if not cleaned:
+        return None
+
+    idx = full_text.lower().find(cleaned.lower())
+    if idx != -1:
+        return (idx, idx + len(cleaned))
+
+    norm_chars: list[str] = []
+    index_map: list[int] = []
+    in_space = False
+    for i, ch in enumerate(full_text):
+        if ch.isspace():
+            if not in_space and norm_chars:
+                norm_chars.append(" ")
+                index_map.append(i)
+                in_space = True
+        else:
+            norm_chars.append(ch.lower())
+            index_map.append(i)
+            in_space = False
+
+    norm_text = "".join(norm_chars)
+    norm_idx = norm_text.find(cleaned.lower())
+    if norm_idx != -1 and norm_idx < len(index_map):
+        abs_start = index_map[norm_idx]
+        last_idx = min(norm_idx + len(cleaned) - 1, len(index_map) - 1)
+        abs_end = index_map[last_idx] + 1
+        while abs_end < len(full_text) and full_text[abs_end - 1].lower() != cleaned[-1].lower():
+            abs_end += 1
+        return (abs_start, min(abs_end, len(full_text)))
+
+    return None
+
+
+def _split_candidate_spans(full_text: str) -> list[tuple[int, int]]:
+    if not full_text:
+        return []
+
+    spans: list[tuple[int, int]] = []
+    sentence_pattern = re.compile(r"[^.!?\n]+[.!?]?")
+    clause_splitter = re.compile(
+        r"(?:;\s+|,\s+(?:while|whereas|although|though|but|and)\s+)",
+        re.IGNORECASE,
+    )
+
+    for match in sentence_pattern.finditer(full_text):
+        s, e = match.start(), match.end()
+        while s < e and full_text[s].isspace():
+            s += 1
+        while e > s and full_text[e - 1].isspace():
+            e -= 1
+        if e <= s:
+            continue
+
+        spans.append((s, e))
+
+        sent_text = full_text[s:e]
+        split_points = [0]
+        for cm in clause_splitter.finditer(sent_text):
+            split_points.append(cm.start())
+            split_points.append(cm.end())
+        split_points.append(len(sent_text))
+
+        if len(split_points) > 2:
+            for idx in range(0, len(split_points), 2):
+                cs = s + split_points[idx]
+                ce = s + split_points[idx + 1]
+                while cs < ce and full_text[cs].isspace():
+                    cs += 1
+                while ce > cs and full_text[ce - 1].isspace():
+                    ce -= 1
+                if ce - cs >= 10:
+                    spans.append((cs, ce))
+
+    return spans
+
+
+def _is_too_broad(text: str, full_text: str, total_points: int) -> bool:
+    if total_points <= 1 or not full_text:
+        return False
+    return len(text.strip()) >= int(len(full_text.strip()) * 0.75)
+
+
+def _best_matching_span(
+    full_text: str,
+    primary_texts: list[str],
+    fallback_text: str,
+    used_spans: set[tuple[int, int]],
+) -> tuple[int, int] | None:
+    candidates = _split_candidate_spans(full_text)
+    if not candidates:
+        return None
+
+    claim_tokens: set[str] = set()
+    for t in primary_texts:
+        claim_tokens |= _content_tokens(t)
+
+    if claim_tokens:
+        best_span: tuple[int, int] | None = None
+        best_score = 0.0
+
+        for s, e in candidates:
+            span_tokens = _content_tokens(full_text[s:e])
+            if not span_tokens:
+                continue
+            overlap = len(claim_tokens & span_tokens)
+            if overlap == 0:
+                continue
+
+            recall = overlap / len(claim_tokens)
+            precision = overlap / len(span_tokens)
+            f1 = (2 * precision * recall) / (precision + recall)
+            overlaps_used = any(not (e <= us or s >= ue) for us, ue in used_spans)
+            score = f1 + (0.05 if not overlaps_used else 0.0)
+
+            if score > best_score:
+                best_score = score
+                best_span = (s, e)
+
+        if best_span is not None and best_score >= 0.25:
+            return best_span
+
+    if fallback_text:
+        fb_tokens = _content_tokens(fallback_text)
+        best_fb_span: tuple[int, int] | None = None
+        best_fb_score = 0.0
+
+        for s, e in candidates:
+            span_tokens = _content_tokens(full_text[s:e])
+            if not span_tokens:
+                continue
+            overlap = len(fb_tokens & span_tokens)
+            if overlap == 0:
+                continue
+
+            span_cov = overlap / len(span_tokens)
+            recall = overlap / max(1, len(fb_tokens))
+            f1 = (2 * span_cov * recall) / (span_cov + recall)
+            overlaps_used = any(not (e <= us or s >= ue) for us, ue in used_spans)
+            score = (0.6 * span_cov + 0.4 * f1) + (0.05 if not overlaps_used else 0.0)
+
+            if score > best_fb_score:
+                best_fb_score = score
+                best_fb_span = (s, e)
+
+        if best_fb_span is not None and best_fb_score >= 0.25:
+            return best_fb_span
+
+    return None
 
 @router.get("/getClaimHistory")
 def get_results(
@@ -298,31 +484,24 @@ def get_analysis(
 
                 point_rows = cursor.fetchall()
 
-                points = []
-
                 all_evidence = []
-
-                supportedCount = 0
-                misinformationCount = 0
-                inconclusiveCount = 0
-
-                splits = []
-
-                upperClaim = str.upper(claim)
+                claim_items = []
+                used_spans: set[tuple[int, int]] = set()
+                total_points = len(point_rows)
 
                 for point_id, encrypted_point, credibility, encrypted_summary in point_rows:
-
-                    if (credibility == "Trusted"):
-                        supportedCount += 1
-                    elif (credibility == "Misinformation"):
-                        misinformationCount += 1
-                    else:
-                        inconclusiveCount += 1
-
-                    point_text = decryption(
+                    decrypted_point_raw = decryption(
                         encrypted_key,
                         encrypted_point,
                     )
+
+                    if " ||| " in decrypted_point_raw:
+                        source_text, display_claim = decrypted_point_raw.split(" ||| ", 1)
+                        source_text = source_text.strip()
+                        display_claim = display_claim.strip()
+                    else:
+                        source_text = decrypted_point_raw.strip()
+                        display_claim = decrypted_point_raw.strip()
 
                     point_summary = decryption(
                         encrypted_key,
@@ -346,107 +525,168 @@ def get_analysis(
                     evidence_rows = cursor.fetchall()
 
                     evidences = []
-
                     for (
                         evidence_order,
                         encrypted_evidence,
                         encrypted_reference,
                     ) in evidence_rows:
-
-                        articleRef = decryption(encrypted_key, encrypted_reference,)
+                        articleRef = decryption(encrypted_key, encrypted_reference)
                         all_evidence.append(articleRef)
-
-                        # evidences.append({
-                        #     "evidenceOrder": evidence_order,
-
-                        #     "evidence": decryption(
-                        #         encrypted_key,
-                        #         encrypted_evidence,
-                        #     ),
-
-                        #     "articleReference": articleRef,
-                        # })
-                        evidences.append(Evidence(evidenceOrder = evidence_order, 
-                                                  evidence = decryption(encrypted_key,encrypted_evidence),
-                                                  articleReference = articleRef))
-
-                    upperText = str.upper(point_text)
-                    search = upperClaim.find(upperText) if upperText else -1
-
-                    if search != -1:
-                        splits.append(
-                            SplitStatement(
-                                point=claim[search:search + len(upperText)],
-                                credibility=credibility,
-                                startIndex=search,
-                                endIndex=search + len(upperText),
-                                evidences=sorted(evidences, key=lambda x: x.evidenceOrder),
-                                splitOrder=-1,
-                                evidenceSummary=point_summary,
+                        evidences.append(
+                            Evidence(
+                                evidenceOrder=evidence_order,
+                                evidence=decryption(encrypted_key, encrypted_evidence),
+                                articleReference=articleRef,
                             )
                         )
 
-                    splits.append(
-                        SplitStatement(point = point_text, 
-                                       credibility = credibility, 
-                                       startIndex = search,
-                                       endIndex = search + len(upperText),
-                                       evidences = sorted(evidences, key=lambda x: x.evidenceOrder),
-                                       splitOrder = -1, evidenceSummary=point_summary)
+                    # 1. Exact/whitespace-normalized substring match (prefer narrower display_claim first)
+                    span = None
+                    for candidate in (display_claim, source_text):
+                        if not candidate or _is_too_broad(candidate, claim, total_points):
+                            continue
+                        found = _find_span(claim, candidate)
+                        if found is not None:
+                            span = found
+                            break
+
+                    # 2. Content-word overlap match across sentences and clauses (ignores UUID order)
+                    if span is None:
+                        primary = [
+                            c
+                            for c in (display_claim, source_text)
+                            if c and not _is_too_broad(c, claim, total_points)
+                        ]
+                        span = _best_matching_span(
+                            claim,
+                            primary_texts=primary,
+                            fallback_text=point_summary,
+                            used_spans=used_spans,
+                        )
+
+                    if span is not None:
+                        start_idx, end_idx = span
+                        while start_idx < end_idx and claim[start_idx].isspace():
+                            start_idx += 1
+                        while end_idx > start_idx and claim[end_idx - 1].isspace():
+                            end_idx -= 1
+                        used_spans.add((start_idx, end_idx))
+                    else:
+                        start_idx, end_idx = -1, -1
+
+                    card_title = (
+                        display_claim
+                        if display_claim and not _is_too_broad(display_claim, claim, total_points)
+                        else (
+                            claim[start_idx:end_idx]
+                            if start_idx >= 0
+                            else (display_claim or source_text)
+                        )
                     )
 
-                    # points.append({
-                    #     "point": point_text,
-                    #     "credibility": credibility,
-                    #     "evidences": evidences,
-                    # })
+                    claim_items.append(
+                        SplitStatement(
+                            point=card_title,
+                            credibility=credibility,
+                            startIndex=start_idx,
+                            endIndex=end_idx,
+                            splitOrder=-1,
+                            evidences=sorted(evidences, key=lambda x: x.evidenceOrder),
+                            evidenceSummary=point_summary,
+                        )
+                    )
 
-                splits.sort(key=lambda x: x.startIndex)
+                # Sort matched claims in reading order; place any unmatched claims at the end
+                claim_items.sort(
+                    key=lambda item: (
+                        1 if item.startIndex < 0 else 0,
+                        item.startIndex,
+                        item.endIndex,
+                    )
+                )
+                for index, item in enumerate(claim_items):
+                    item.splitOrder = index
 
-                for index, split in enumerate(splits):
-                        split.splitOrder = index
+                supportedCount = sum(
+                    1 for item in claim_items if item.credibility == "Trusted"
+                )
+                misinformationCount = sum(
+                    1 for item in claim_items if item.credibility == "Misinformation"
+                )
+                inconclusiveCount = sum(
+                    1
+                    for item in claim_items
+                    if item.credibility not in ("Trusted", "Misinformation")
+                )
+
+                verdict_priority = {
+                    "Misinformation": 3,
+                    "Inconclusive": 2,
+                    "Trusted": 1,
+                }
+
+                matched_items = [
+                    item
+                    for item in claim_items
+                    if 0 <= item.startIndex < item.endIndex <= len(claim)
+                ]
+
+                boundaries = sorted({
+                    0,
+                    len(claim),
+                    *(item.startIndex for item in matched_items),
+                    *(item.endIndex for item in matched_items),
+                })
 
                 completed_splits = []
-                cursor = 0
-
-                for split in splits:
-                    if split.startIndex < cursor:
+                for i in range(len(boundaries) - 1):
+                    seg_start, seg_end = boundaries[i], boundaries[i + 1]
+                    if seg_end <= seg_start:
                         continue
-                    if split.startIndex > cursor:
+
+                    overlapping = [
+                        item
+                        for item in matched_items
+                        if item.startIndex <= seg_start and item.endIndex >= seg_end
+                    ]
+
+                    if not overlapping:
                         completed_splits.append(
                             SplitStatement(
-                                point=claim[cursor:split.startIndex],
+                                point=claim[seg_start:seg_end],
                                 credibility="",
-                                startIndex=cursor,
-                                endIndex=split.startIndex,
+                                startIndex=seg_start,
+                                endIndex=seg_end,
                                 splitOrder=-1,
                                 evidences=[],
-                                evidenceSummary=""
+                                evidenceSummary="",
                             )
                         )
-
-                    # Append existing split
-                    completed_splits.append(split)
-
-                    cursor = max(cursor, split.endIndex)
-
-                if cursor < len(claim):
-                    completed_splits.append(
-                        SplitStatement(
-                            point=claim[cursor:],
-                            credibility="",
-                            startIndex=cursor,
-                            endIndex=len(claim),
-                            splitOrder=-1,
-                            evidences=[],
-                            evidenceSummary=""
+                    else:
+                        winner = max(
+                            overlapping,
+                            key=lambda it: (
+                                verdict_priority.get(it.credibility, 2),
+                                -(it.endIndex - it.startIndex),
+                            ),
                         )
-                    )
+                        completed_splits.append(
+                            SplitStatement(
+                                point=claim[seg_start:seg_end],
+                                credibility=winner.credibility,
+                                startIndex=seg_start,
+                                endIndex=seg_end,
+                                splitOrder=winner.splitOrder,
+                                evidences=winner.evidences,
+                                evidenceSummary=winner.evidenceSummary,
+                            )
+                        )
 
                 completed_splits.sort(key=lambda x: x.startIndex)
 
                 return {
                     "claim": [asdict(split) for split in completed_splits],
+                    "claims": [asdict(item) for item in claim_items],
                     "status": status,
                     "summary": summary,
                     "trustScore": score,
