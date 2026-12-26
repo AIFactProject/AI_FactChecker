@@ -190,39 +190,7 @@ export function HomePage({
               </p>
             </div>
             <div className="home-plan-grid">
-              {[...(analysisRoleList ?? [])]
-              .sort((a, b) => a.price - b.price)
-              .map((plan) => {
-                  const features = plan.features.split("|").map((feature) => feature.trim());
-
-                  return (
-                      <button
-                          className="home-plan-card"
-                          key={plan.id}
-                          onClick={() => navigate("pricing")}
-                      >
-                          <div>
-                              <h3>{plan.title}</h3>
-
-                              {plan.price > 0 && (
-                                  <strong>
-                                      ${plan.price}
-                                      <small>/month</small>
-                                  </strong>
-                              )}
-                          </div>
-
-                          <p>
-                              {features.slice(0, 2).join(" · ")}
-                          </p>
-
-                          <span className="plan-card-arrow">
-                              View plan <Icon name="arrow" size={14} />
-                          </span>
-                      </button>
-                  );
-              })}
-              {/* {plans.map((plan) => (
+              {plans.map((plan) => (
                 <button
                   className="home-plan-card"
                   key={plan.name}
@@ -244,11 +212,8 @@ export function HomePage({
                     View plan <Icon name="arrow" size={14} />
                   </span>
                 </button>
-              ))} */}
+              ))}
             </div>
-            <button className="outline-btn view-pricing" onClick={() => navigate("pricing")}>
-              Compare all plans <Icon name="arrow" size={17} />
-            </button>
           </section>
 
           <section className="cta section">
