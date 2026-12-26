@@ -178,7 +178,7 @@ export function HomePage({
             </div>
           </section>
 
-                    <section className="home-pricing section">
+          <section className="home-pricing section">
             <div className="section-heading compact">
               <div>
                 <span className="section-label">PLANS FOR EVERY NEED</span>
