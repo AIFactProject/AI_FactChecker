@@ -178,7 +178,7 @@ export function HomePage({
             </div>
           </section>
 
-          <section className="home-pricing section">
+                    <section className="home-pricing section">
             <div className="section-heading compact">
               <div>
                 <span className="section-label">PLANS FOR EVERY NEED</span>
@@ -189,30 +189,88 @@ export function HomePage({
                 assessments.
               </p>
             </div>
-            <div className="home-plan-grid">
-              {plans.map((plan) => (
-                <button
-                  className="home-plan-card"
-                  key={plan.name}
-                  onClick={() => navigate("pricing")}
-                >
-                  <div>
-                    <h3>{plan.name}</h3>
-                    {plan.name !== "Free" && (
-                      <strong>
-                        {plan.price}
-                        <small>/month</small>
-                      </strong>
-                    )}
-                  </div>
-                  <p>
-                    {plan.features[0]} · {plan.features[1]}
-                  </p>
-                  <span className="plan-card-arrow">
-                    View plan <Icon name="arrow" size={14} />
-                  </span>
-                </button>
-              ))}
+
+            <div className="pricing-grid">
+              {analysisRoleList && analysisRoleList.length > 0
+                ? [...analysisRoleList]
+                    .sort((a, b) => a.price - b.price)
+                    .map((plan) => {
+                      const features = plan.features
+                        .split("|")
+                        .map((feature) => feature.trim())
+                        .filter(Boolean);
+
+                      const isFree = plan.price === 0;
+
+                      return (
+                        <article className="plan" key={plan.id}>
+                          <h2>{plan.title}</h2>
+                          <p>{plan.description}</p>
+
+                          {plan.price > 0 && (
+                            <div className="price">
+                              ${plan.price}
+                              <span>/ month</span>
+                            </div>
+                          )}
+
+                          <button
+                            className={isFree ? "outline-btn" : "primary-btn"}
+                            onClick={() => navigate("pricing")}
+                          >
+                            {isFree ? "Get started" : "Choose Plan"}
+                          </button>
+
+                          <div className="plan-divider" />
+                          <strong>What's included</strong>
+
+                          <ul>
+                            {features.map((feature, index) => (
+                              <li key={`${plan.id}-${index}`}>
+                                <span>
+                                  <Icon name="check" size={14} />
+                                </span>
+                                {feature}
+                              </li>
+                            ))}
+                          </ul>
+                        </article>
+                      );
+                    })
+                : plans.map((plan) => (
+                    <article className="plan" key={plan.name}>
+                      <h2>{plan.name}</h2>
+                      <p>{plan.desc}</p>
+
+                      {plan.name !== "Free" && (
+                        <div className="price">
+                          {plan.price}
+                          <span>/ month</span>
+                        </div>
+                      )}
+
+                      <button
+                        className={plan.name === "Free" ? "outline-btn" : "primary-btn"}
+                        onClick={() => navigate("pricing")}
+                      >
+                        {plan.cta}
+                      </button>
+
+                      <div className="plan-divider" />
+                      <strong>What's included</strong>
+
+                      <ul>
+                        {plan.features.map((feature) => (
+                          <li key={feature}>
+                            <span>
+                              <Icon name="check" size={14} />
+                            </span>
+                            {feature}
+                          </li>
+                        ))}
+                      </ul>
+                    </article>
+                  ))}
             </div>
           </section>
 
