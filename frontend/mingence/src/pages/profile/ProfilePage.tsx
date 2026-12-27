@@ -13,14 +13,12 @@ import type { AnalysisField } from "../../models/analysisFieldModel";
 import { getAnalysisFields } from "../../api/request/analysisFieldApi";
 import { removeUser } from "../../api/request/userApi";
 
-// import { updatePassword, getSession, signOut } from "../../api/supabase/supabaseAuth";
-//import { supabase } from "../../config/config";
-export function ProfilePage({ 
-  user, 
+export function ProfilePage({
+  user,
   navigate,
-  userRole, 
-}: { 
-  user: User | null; 
+  userRole,
+}: {
+  user: User | null;
   navigate: (p: Page) => void;
   userRole: RoleItem | null;
 }) {
@@ -28,30 +26,28 @@ export function ProfilePage({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [occupation, setOccupation] = useState(
-  (user?.user_metadata?.occupation as string) || ""
-);
-
+    (user?.user_metadata?.occupation as string) || ""
+  );
   const [interests, setInterests] = useState<string[]>(
     Array.isArray(user?.user_metadata?.interests)
       ? (user.user_metadata.interests as string[])
       : []
   );
-  
   const [fields, setFields] = useState<AnalysisField[]>([]);
   const [savingProfile, setSavingProfile] = useState(false);
 
   useEffect(() => {
-  setOccupation((user?.user_metadata?.occupation as string) || "");
-  setInterests(
-    Array.isArray(user?.user_metadata?.interests)
-      ? (user.user_metadata.interests as string[])
-      : []
-  );
-}, [user]);
+    setOccupation((user?.user_metadata?.occupation as string) || "");
+    setInterests(
+      Array.isArray(user?.user_metadata?.interests)
+        ? (user.user_metadata.interests as string[])
+        : []
+    );
+  }, [user]);
 
   useEffect(() => {
     let mounted = true;
-  
+
     const loadFields = async () => {
       try {
         const response = await getAnalysisFields();
@@ -62,9 +58,9 @@ export function ProfilePage({
         console.error("Failed to load analysis fields:", error);
       }
     };
-  
+
     loadFields();
-  
+
     return () => {
       mounted = false;
     };
@@ -79,47 +75,39 @@ export function ProfilePage({
   };
 
   const saveProfessionalDetails = async (e: FormEvent<HTMLFormElement>) => {
-  e.preventDefault();
-  setSavingProfile(true);
+    e.preventDefault();
+    setSavingProfile(true);
 
-  const { error } = await updateProfileMetadata({
-    occupation,
-    interests,
-  });
+    const { error } = await updateProfileMetadata({
+      occupation,
+      interests,
+    });
 
-  setSavingProfile(false);
+    setSavingProfile(false);
 
-  if (error) {
-    setMessage(error.message);
-    return;
-  }
+    if (error) {
+      setMessage(error.message);
+      return;
+    }
 
-  setMessage("Profile updated successfully.");
+    setMessage("Profile updated successfully.");
   };
 
   const deleteAccount = async () => {
     if (isDeleting) return;
 
-        try {
-            setIsDeleting(true);
+    try {
+      setIsDeleting(true);
 
-            // Call backend to delete account
-            const response = await removeUser();
-
-            // Sign out locally from Supabase
-            await signOut();
-
-            // Redirect to home page
-            navigate("home");
-
-        } catch (error) {
-            console.error("Failed to delete account:", error);
-
-            alert("Unable to delete your account. Please try again.");
-
-        } finally {
-            setIsDeleting(false);
-        }
+      await removeUser();
+      await signOut();
+      navigate("home");
+    } catch (error) {
+      console.error("Failed to delete account:", error);
+      alert("Unable to delete your account. Please try again.");
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   if (!user) {
@@ -132,6 +120,7 @@ export function ProfilePage({
       </ContentPage>
     );
   }
+
   return (
     <main className="profile-page">
       <div className="profile-shell">
@@ -140,20 +129,8 @@ export function ProfilePage({
           <h1>Your profile</h1>
           <p>{userRole?.title} User</p>
         </div>
+
         <div className="profile-grid">
-          <section className="settings-card">
-            <h2>Profile details</h2>
-            <dl>
-              <div>
-                <dt>Display name</dt>
-                <dd>{user.user_metadata.display_name || "Not set"}</dd>
-              </div>
-              <div>
-                <dt>Email address</dt>
-                <dd>{user.email}</dd>
-              </div>
-            </dl>
-          </section>
           <section className="settings-card">
             <h2>Profile details</h2>
             <dl>
@@ -181,7 +158,7 @@ export function ProfilePage({
                   placeholder="e.g. Student, Researcher, Journalist"
                 />
               </label>
-  
+
               <div>
                 <strong>Interest of domains</strong>
                 {fields.map((field) => (
@@ -203,15 +180,32 @@ export function ProfilePage({
                   </label>
                 ))}
               </div>
-  
+
               <button className="primary-btn" disabled={savingProfile}>
                 {savingProfile ? "Saving..." : "Save details"}
               </button>
             </form>
           </section>
-  
+
           <section className="settings-card">
             <h2>Change password</h2>
+            <form onSubmit={changePassword}>
+              <label>
+                New password
+                <input
+                  required
+                  name="password"
+                  minLength={8}
+                  type="password"
+                  placeholder="At least 8 characters"
+                />
+              </label>
+              <button className="primary-btn">Update password</button>
+            </form>
+          </section>
+
+          <section className="settings-card danger-card">
+            <h2>Delete account</h2>
             <p>
               Deleting your account removes your access and personal account details. This action
               cannot be undone.
@@ -230,29 +224,8 @@ export function ProfilePage({
               </div>
             )}
           </section>
-          {/*
-            <section className="settings-card danger-card">
-            <h2>Delete account</h2>
-            <p>
-            Soft deletion anonymises your display name and email with non-reversible hashes,
-            disables access and retains only the record needed for integrity.
-            </p>
-            {!confirmDelete ? (
-              <button className="danger-btn" onClick={() => setConfirmDelete(true)}>
-              Delete my account
-              </button>
-              ) : (
-                <div className="delete-confirm">
-                <strong>This cannot be undone. Continue?</strong>
-                <button className="danger-btn" onClick={softDelete}>
-                Yes, anonymise my account
-                </button>
-                <button onClick={() => setConfirmDelete(false)}>Cancel</button>
-                </div>
-                )}
-            </section>
-          */}
         </div>
+
         {message && <p className="profile-message">{message}</p>}
       </div>
     </main>
