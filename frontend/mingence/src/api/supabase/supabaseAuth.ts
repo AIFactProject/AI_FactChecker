@@ -33,6 +33,15 @@ export const getSession = () => supabase.auth.getSession();
 export const updatePassword = (password: string) =>
   supabase.auth.updateUser({ password });
 
+export async function updateProfileMetadata(data: {
+  occupation?: string;
+  interests?: string[];
+}) {
+  return supabase.auth.updateUser({
+    data,
+  });
+}
+
 export const requestPasswordReset = (email: string, redirectTo: string) =>
   supabase.auth.resetPasswordForEmail(email, { redirectTo });
 
