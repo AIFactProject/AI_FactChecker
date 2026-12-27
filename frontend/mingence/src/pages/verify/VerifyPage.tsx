@@ -4,21 +4,20 @@ import { Icon } from "../../common/Icon";
 import { AdSidebar } from "../../common/AdSidebar";
 import { HistorySidebar } from "../../common/HistorySidebar";
 import type { HistoryItem } from "../../models/resultModel";
-
-import { submitClaim, getAnalysisStatus, getAnalysis,} from "../../api/request/analysisApi";
+import { submitClaim, getAnalysisStatus, getAnalysis, articleClaim } from "../../api/request/analysisApi";
 import { getClaimArticle } from "../../api/request/resultApi";
 import type { AnalysisStatus } from "../../models/analysisModel";
-import type { ClaimItem } from "../../models/resultModel";
-import { ConfirmationModal } from "../../common/ConfirmationModal"
+import { ConfirmationModal } from "../../common/ConfirmationModal";
 import mingenceLogo from "../../assets/mingence-logo.svg";
 import type { RoleItem } from "../../models/roleModel";
 import type { AnalysisField } from "../../models/analysisFieldModel";
 import { getAnalysisFields } from "../../api/request/analysisFieldApi";
 import Tesseract from "tesseract.js";
-import type { ArticleExtraction } from "../../models/analysisModel";
-import { articleClaim } from "../../api/request/analysisApi";
-import { getRandomAds } from "../../common/Advertisment"
-import type { AdCreative } from "../../common/Advertisment"
+import { getRandomAds } from "../../common/Advertisment";
+import * as pdfjsLib from "pdfjs-dist";
+import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 const STATUS_PROGRESS: Record<AnalysisStatus, number> = {
   "Pending": 5,
@@ -56,7 +55,6 @@ export function VerifyPage({
   onHistoryChange: (items: HistoryItem[]) => void;
   userRole: RoleItem | null;
 }) {
-
   const [claim, setClaim] = useState("");
   const [claimId, setClaimId] = useState(inputClaimId);
   const [isLoadingClaim, setIsLoadingClaim] = useState(false);
@@ -70,12 +68,12 @@ export function VerifyPage({
   const [selectedFieldId, setSelectedFieldId] = useState("");
   const [isLoadingFields, setIsLoadingFields] = useState(true);
   const [isExtractingImage, setIsExtractingImage] = useState(false);
+  const [isExtractingPdf, setIsExtractingPdf] = useState(false);
   const [extractionError, setExtractionError] = useState("");
   const [articleUrl, setArticleUrl] = useState("");
   const [isExtractingUrl, setIsExtractingUrl] = useState(false);
-  
-  const ads = getRandomAds(1)[0];
 
+  const ads = getRandomAds(1)[0];
   const wordLimit = 1500;
 
   useEffect(() => {
@@ -84,7 +82,6 @@ export function VerifyPage({
     const fetchFields = async () => {
       try {
         setIsLoadingFields(true);
-
         const response = await getAnalysisFields();
 
         if (isMounted) {
@@ -112,67 +109,65 @@ export function VerifyPage({
 
   useEffect(() => {
     if (!claimId) {
-        setClaim("");
-        setClaimError("");
-        return;
+      setClaim("");
+      setClaimError("");
+      return;
     }
 
     let isMounted = true;
 
     const fetchClaim = async () => {
-        try {
-            setIsLoadingClaim(true);
-            setClaimError("");
+      try {
+        setIsLoadingClaim(true);
+        setClaimError("");
 
-            const response = await getClaimArticle(claimId);
-            
-            if (isMounted) {
-              setClaim(response.article);
+        const response = await getClaimArticle(claimId);
 
-              if (response.analysisFieldId) {
-                setSelectedFieldId(response.analysisFieldId);
-              }
-            }
-        } catch (error) {
-            if (isMounted) {
-                setClaimError(
-                    error instanceof Error
-                        ? error.message
-                        : "Failed to retrieve article."
-                );
-            }
-        } finally {
-            if (isMounted) {
-                setIsLoadingClaim(false);
-            }
+        if (isMounted) {
+          setClaim(response.article);
+          if (response.analysisFieldId) {
+            setSelectedFieldId(response.analysisFieldId);
+          }
         }
+      } catch (error) {
+        if (isMounted) {
+          setClaimError(
+            error instanceof Error
+              ? error.message
+              : "Failed to retrieve article."
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setIsLoadingClaim(false);
+        }
+      }
     };
 
     fetchClaim();
+
     return () => {
-        isMounted = false;
+      isMounted = false;
     };
   }, [claimId]);
 
   const handleAnalyse = async () => {
     if (!claim.trim() || processing) return;
-    
+
     setProcessing(true);
     setProgress(STATUS_PROGRESS["Pending"]);
     setCurrentStatus("Pending");
 
     try {
-      // 1. Submit the claim to the backend.
       const submission = await submitClaim({
         claim: claim.trim(),
         field_id: selectedFieldId ?? "0a0639a0-7be6-4778-a584-85097bcae3b7",
-        old_ref_id: claimId
+        old_ref_id: claimId,
       });
 
       const analysisId = submission.analysisId;
+      setClaimId(submission.inputClaimId);
 
-      setClaimId(submission.inputClaimId)
-      // 2. Wait until the backend reports Completed or Failed.
       while (true) {
         await delay(2000);
 
@@ -182,15 +177,12 @@ export function VerifyPage({
         setCurrentStatus(status);
         setProgress(STATUS_PROGRESS[status]);
 
-        // 3. Stop polling when the analysis is completed.
         if (status === "Completed") {
-          const result = await getAnalysis(analysisId);
-
+          await getAnalysis(analysisId);
           onComplete(submission.inputClaimId);
           break;
         }
 
-        // 5. Stop polling when the analysis fails.
         if (status === "Failed") {
           console.error("Analysis failed:", analysisId);
           break;
@@ -207,7 +199,6 @@ export function VerifyPage({
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = event.target.files?.[0];
-
     if (!file) return;
 
     if (file.size > 10 * 1024 * 1024) {
@@ -220,11 +211,7 @@ export function VerifyPage({
     setExtractionError("");
 
     try {
-      const result = await Tesseract.recognize(
-        file,
-        "eng"
-      );
-
+      const result = await Tesseract.recognize(file, "eng");
       const extractedText = result.data.text.trim();
 
       if (!extractedText) {
@@ -233,13 +220,65 @@ export function VerifyPage({
       }
 
       setClaim(extractedText.slice(0, wordLimit));
-
     } catch (error) {
       console.error("OCR failed:", error);
       setExtractionError("Failed to extract text from image.");
-
     } finally {
       setIsExtractingImage(false);
+      event.target.value = "";
+    }
+  };
+
+  const handlePdfUpload = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 10 * 1024 * 1024) {
+      setExtractionError("PDF must not exceed 10 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    setIsExtractingPdf(true);
+    setExtractionError("");
+
+    try {
+      const buffer = await file.arrayBuffer();
+      const loadingTask = pdfjsLib.getDocument({ data: buffer });
+      const pdf = await loadingTask.promise;
+
+      let fullText = "";
+
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const content = await page.getTextContent();
+
+        const strings = content.items
+          .map((item: any) => ("str" in item ? item.str : ""))
+          .join(" ");
+
+        fullText += strings + "\n";
+
+        if (fullText.length >= wordLimit) {
+          break;
+        }
+      }
+
+      const extractedText = fullText.trim();
+
+      if (!extractedText) {
+        setExtractionError("No readable text found in PDF.");
+        return;
+      }
+
+      setClaim(extractedText.slice(0, wordLimit));
+    } catch (error) {
+      console.error("PDF extraction failed:", error);
+      setExtractionError("Failed to extract text from PDF.");
+    } finally {
+      setIsExtractingPdf(false);
       event.target.value = "";
     }
   };
@@ -252,36 +291,51 @@ export function VerifyPage({
 
     try {
       const response = await articleClaim(articleUrl.trim());
-
       setClaim(response.claim.slice(0, wordLimit));
-
     } catch (error: any) {
       console.error("Article extraction failed:", error);
-
       setExtractionError(
         error.response?.data?.detail ||
-        "Unable to retrieve article from this URL."
+          "Unable to retrieve article from this URL."
       );
-
     } finally {
       setIsExtractingUrl(false);
     }
   };
 
+  const isBusy =
+    processing ||
+    isLoadingClaim ||
+    isExtractingImage ||
+    isExtractingPdf ||
+    isExtractingUrl;
+
   return (
     <main className="verify-workspace">
-      <HistorySidebar navigate={navigate} active={inputClaimId ? "previous" : "new"} activeId={inputClaimId} historyItems={historyItems} onHistoryChange={onHistoryChange} userRole={userRole} />
+      <HistorySidebar
+        navigate={navigate}
+        active={inputClaimId ? "previous" : "new"}
+        activeId={inputClaimId}
+        historyItems={historyItems}
+        onHistoryChange={onHistoryChange}
+        userRole={userRole}
+      />
       <section className="app-bg verify-page">
         <div className="verify-shell">
           <div className="verify-heading">
             <span className="section-label">NEW VERIFICATION</span>
             <h1>What would you like to verify?</h1>
-            <p>Submit content and Mingence will analyse it against reliable, relevant evidence.</p>
+            <p>
+              Submit content and Mingence will analyse it against reliable, relevant
+              evidence.
+            </p>
           </div>
           <div className="verify-card">
             <div className="input-heading">
               <span>
-                <strong>Enter one statement you want Mingence to investigate.</strong>
+                <strong>
+                  Enter one statement you want Mingence to investigate.
+                </strong>
               </span>
             </div>
             <div className="quick-inputs">
@@ -293,6 +347,7 @@ export function VerifyPage({
                 </span>
                 <Icon name="chevron" size={18} />
               </button>
+
               <label>
                 <Icon name="camera" />
                 <span>
@@ -307,7 +362,23 @@ export function VerifyPage({
                 />
                 <Icon name="chevron" size={18} />
               </label>
+
+              <label>
+                <Icon name="document" />
+                <span>
+                  <strong>Upload a PDF</strong>
+                  <small>PDF, up to 10 MB</small>
+                </span>
+                <input
+                  type="file"
+                  accept="application/pdf"
+                  onChange={handlePdfUpload}
+                  disabled={processing || isExtractingPdf}
+                />
+                <Icon name="chevron" size={18} />
+              </label>
             </div>
+
             {urlOpen && (
               <div className="url-row">
                 <Icon name="link" size={18} />
@@ -319,31 +390,37 @@ export function VerifyPage({
                   placeholder="https://example.com/article"
                   disabled={isExtractingUrl || processing}
                 />
-
                 <button
                   onClick={handleUrlImport}
-                  disabled={!articleUrl.trim() || isExtractingUrl || processing}>
+                  disabled={!articleUrl.trim() || isExtractingUrl || processing}
+                >
                   {isExtractingUrl ? "Importing..." : "Import"}
                 </button>
               </div>
             )}
+
+            {extractionError && (
+              <p className="claim-error">{extractionError}</p>
+            )}
+
             <div className="or">
               <span>or enter content below</span>
             </div>
-            <div className="text-entry">
 
+            <div className="text-entry">
               <div className="text-entry-heading">
                 <label htmlFor="claim-input">Statement or claim</label>
                 <select
                   value={selectedFieldId}
                   onChange={(e) => setSelectedFieldId(e.target.value)}
                   aria-label="Claim category"
-                  disabled={isLoadingFields || analysisFields.length === 0}>
-                    {analysisFields.map((field) => (
-                      <option key={field.id} value={field.id}>
-                        {field.description}
-                      </option>
-                    ))}
+                  disabled={isLoadingFields || analysisFields.length === 0}
+                >
+                  {analysisFields.map((field) => (
+                    <option key={field.id} value={field.id}>
+                      {field.description}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -353,43 +430,41 @@ export function VerifyPage({
                 onChange={(e) => setClaim(e.target.value)}
                 maxLength={wordLimit}
                 placeholder={
-                  (isLoadingClaim || isExtractingImage || isExtractingUrl)
-                      ? "Loading article..."
-                      : "Enter the article you want to verify..."
+                  isBusy
+                    ? "Loading article..."
+                    : "Enter the article you want to verify..."
                 }
-                disabled={processing || isLoadingClaim || isExtractingImage || isExtractingUrl}
+                disabled={isBusy}
               />
+
               {isLoadingClaim ? (
                 <div className="claim-input-loading">
                   <i />
                   <span>Loading analysis...</span>
                 </div>
               ) : (
-                <span>{claim.length} / {wordLimit}</span>
+                <span>
+                  {claim.length} / {wordLimit}
+                </span>
               )}
             </div>
 
-              {/* <label>Statement or claim</label>
-              <textarea
-                value={claim}
-                onChange={(e) => setClaim(e.target.value)}
-                maxLength={1500}
-                placeholder={
-                  isLoadingClaim
-                      ? "Loading article..."
-                      : "Enter the article you want to verify..."
-                }
-                disabled={processing || isLoadingClaim}
-              />
-              <span>{claim.length} / 1500</span>
-            </div> */}
             <div className="verify-footer">
               <p>
-                <Icon name="shield" size={17} /> Your submission is private and handled securely.
+                <Icon name="shield" size={17} /> Your submission is private and
+                handled securely.
               </p>
               <button
                 className="primary-btn"
-                disabled={!claim.trim() || processing || isExtractingImage || isExtractingUrl || (claimId == null && userRole != null && historyItems != null && userRole.maxStoredClaim != 0 && userRole.maxStoredClaim <= historyItems.length)}
+                disabled={
+                  !claim.trim() ||
+                  isBusy ||
+                  (claimId == null &&
+                    userRole != null &&
+                    historyItems != null &&
+                    userRole.maxStoredClaim != 0 &&
+                    userRole.maxStoredClaim <= historyItems.length)
+                }
                 onClick={claimId ? () => setConfirmAnalysis(true) : handleAnalyse}
               >
                 {processing ? "Analysing..." : "Analyse content"}{" "}
@@ -402,17 +477,16 @@ export function VerifyPage({
             <div>
               <strong>How Mingence assesses content</strong>
               <p>
-                Results are generated using AI and evidence retrieval. They support critical
-                thinking but should not replace professional advice or independent research.
+                Results are generated using AI and evidence retrieval. They
+                support critical thinking but should not replace professional
+                advice or independent research.
               </p>
             </div>
           </div>
         </div>
       </section>
-      {(userRole == null || userRole?.sideAds) && (
-        <AdSidebar compact />
-      )}
-      
+
+      {(userRole == null || userRole?.sideAds) && <AdSidebar compact />}
 
       {confirmAnalysis && (
         <ConfirmationModal
@@ -426,32 +500,41 @@ export function VerifyPage({
           }}
         />
       )}
+
       {processing && (
         <div className="loading-overlay">
           <div className="loading-dialog">
             <span className="ad-label">
-              {userRole == null || userRole.analysisAds ? "ADVERTISEMENT" : "Analysis"}
-              </span>
-              {(userRole == null || userRole.analysisAds) && (
-            <div className="loading-ad">
-                <img src={ads.image} style={{ width: '80px', height: 'auto', display: 'block', margin: '0 auto' }}/>
-                
-                  <small>{ads.kicker}</small>
-                  <h3>{ads.title}</h3>
-                  <p>{ads.text}</p>
-                  <button onClick={() =>
-                      window.open(
-                        ads.url,
-                        "_blank",
-                        "noopener,noreferrer"
-                      )
-                    }>
-                    Learn more
-                  </button>
-                  <span className="ad-provider">{ads.reportedBy}</span>
-                
+              {userRole == null || userRole.analysisAds
+                ? "ADVERTISEMENT"
+                : "Analysis"}
+            </span>
+
+            {(userRole == null || userRole.analysisAds) && (
+              <div className="loading-ad">
+                <img
+                  src={ads.image}
+                  style={{
+                    width: "80px",
+                    height: "auto",
+                    display: "block",
+                    margin: "0 auto",
+                  }}
+                />
+                <small>{ads.kicker}</small>
+                <h3>{ads.title}</h3>
+                <p>{ads.text}</p>
+                <button
+                  onClick={() =>
+                    window.open(ads.url, "_blank", "noopener,noreferrer")
+                  }
+                >
+                  Learn more
+                </button>
+                <span className="ad-provider">{ads.reportedBy}</span>
               </div>
             )}
+
             <div className="processing">
               <div className="processing-top">
                 <span>
