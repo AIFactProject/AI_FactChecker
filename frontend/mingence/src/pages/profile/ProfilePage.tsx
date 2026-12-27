@@ -1,13 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import type { Page } from "../../common/types";
 import { ContentPage } from "../../common/ContentPage";
-import { updatePassword } from "../../api/supabase/supabaseAuth";
+import {
+  updatePassword,
+  updateProfileMetadata,
+  signOut,
+} from "../../api/supabase/supabaseAuth";
 import type { RoleItem } from "../../models/roleModel";
-
+import type { AnalysisField } from "../../models/analysisFieldModel";
+import { getAnalysisFields } from "../../api/request/analysisFieldApi";
 import { removeUser } from "../../api/request/userApi";
-import { signOut } from "../../api/supabase/supabaseAuth";
 
 // import { updatePassword, getSession, signOut } from "../../api/supabase/supabaseAuth";
 //import { supabase } from "../../config/config";
@@ -23,6 +27,48 @@ export function ProfilePage({
   const [message, setMessage] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [occupation, setOccupation] = useState(
+  (user?.user_metadata?.occupation as string) || ""
+);
+
+  const [interests, setInterests] = useState<string[]>(
+    Array.isArray(user?.user_metadata?.interests)
+      ? (user.user_metadata.interests as string[])
+      : []
+  );
+  
+  const [fields, setFields] = useState<AnalysisField[]>([]);
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  useEffect(() => {
+  setOccupation((user?.user_metadata?.occupation as string) || "");
+  setInterests(
+    Array.isArray(user?.user_metadata?.interests)
+      ? (user.user_metadata.interests as string[])
+      : []
+  );
+}, [user]);
+
+  useEffect(() => {
+    let mounted = true;
+  
+    const loadFields = async () => {
+      try {
+        const response = await getAnalysisFields();
+        if (mounted) {
+          setFields(response.analysisFields ?? []);
+        }
+      } catch (error) {
+        console.error("Failed to load analysis fields:", error);
+      }
+    };
+  
+    loadFields();
+  
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const changePassword = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -30,6 +76,25 @@ export function ProfilePage({
     const { error } = await updatePassword(password);
     setMessage(error?.message ?? "Password updated successfully.");
     if (!error) e.currentTarget.reset();
+  };
+
+  const saveProfessionalDetails = async (e: FormEvent<HTMLFormElement>) => {
+  e.preventDefault();
+  setSavingProfile(true);
+
+  const { error } = await updateProfileMetadata({
+    occupation,
+    interests,
+  });
+
+  setSavingProfile(false);
+
+  if (error) {
+    setMessage(error.message);
+    return;
+  }
+
+  setMessage("Profile updated successfully.");
   };
 
   const deleteAccount = async () => {
@@ -90,23 +155,63 @@ export function ProfilePage({
             </dl>
           </section>
           <section className="settings-card">
-            <h2>Change password</h2>
-            <form onSubmit={changePassword}>
+            <h2>Profile details</h2>
+            <dl>
+              <div>
+                <dt>Display name</dt>
+                <dd>{user.user_metadata.display_name || "Not set"}</dd>
+              </div>
+              <div>
+                <dt>Email address</dt>
+                <dd>{user.email}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section className="settings-card">
+            <h2>Professional details</h2>
+            <form onSubmit={saveProfessionalDetails}>
               <label>
-                New password
+                Occupation
                 <input
-                  required
-                  name="password"
-                  minLength={8}
-                  type="password"
-                  placeholder="At least 8 characters"
+                  name="occupation"
+                  type="text"
+                  value={occupation}
+                  onChange={(e) => setOccupation(e.target.value)}
+                  placeholder="e.g. Student, Researcher, Journalist"
                 />
               </label>
-              <button className="primary-btn">Update password</button>
+  
+              <div>
+                <strong>Interest of domains</strong>
+                {fields.map((field) => (
+                  <label key={field.id}>
+                    <input
+                      type="checkbox"
+                      checked={interests.includes(field.id)}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setInterests((prev) => [...prev, field.id]);
+                        } else {
+                          setInterests((prev) =>
+                            prev.filter((id) => id !== field.id)
+                          );
+                        }
+                      }}
+                    />
+                    {field.description}
+                  </label>
+                ))}
+              </div>
+  
+              <button className="primary-btn" disabled={savingProfile}>
+                {savingProfile ? "Saving..." : "Save details"}
+              </button>
             </form>
           </section>
-          <section className="settings-card danger-card">
-            <h2>Delete account</h2>
+  
+          <section className="settings-card">
+            <h2>Change password</h2>
             <p>
               Deleting your account removes your access and personal account details. This action
               cannot be undone.
