@@ -14,6 +14,7 @@ import type { AnalysisField } from "../../models/analysisFieldModel";
 import { getAnalysisFields } from "../../api/request/analysisFieldApi";
 import Tesseract from "tesseract.js";
 import { getRandomAds } from "../../common/Advertisment";
+import type { AdCreative } from "../../common/Advertisment";
 import * as pdfjsLib from "pdfjs-dist";
 import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
@@ -76,12 +77,16 @@ export function VerifyPage({
   const ads = getRandomAds(1)[0];
   const wordLimit = 1500;
 
+  const roleTitle = (userRole?.title || "").trim().toLowerCase();
+  const canUsePdfInput = roleTitle === "premium";
+
   useEffect(() => {
     let isMounted = true;
 
     const fetchFields = async () => {
       try {
         setIsLoadingFields(true);
+
         const response = await getAnalysisFields();
 
         if (isMounted) {
@@ -125,6 +130,7 @@ export function VerifyPage({
 
         if (isMounted) {
           setClaim(response.article);
+
           if (response.analysisFieldId) {
             setSelectedFieldId(response.analysisFieldId);
           }
@@ -166,6 +172,7 @@ export function VerifyPage({
       });
 
       const analysisId = submission.analysisId;
+
       setClaimId(submission.inputClaimId);
 
       while (true) {
@@ -232,6 +239,11 @@ export function VerifyPage({
   const handlePdfUpload = async (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
+    if (!canUsePdfInput) {
+      event.target.value = "";
+      return;
+    }
+
     const file = event.target.files?.[0];
     if (!file) return;
 
@@ -294,6 +306,7 @@ export function VerifyPage({
       setClaim(response.claim.slice(0, wordLimit));
     } catch (error: any) {
       console.error("Article extraction failed:", error);
+
       setExtractionError(
         error.response?.data?.detail ||
           "Unable to retrieve article from this URL."
@@ -338,6 +351,7 @@ export function VerifyPage({
                 </strong>
               </span>
             </div>
+
             <div className="quick-inputs">
               <button onClick={() => setUrlOpen(!urlOpen)}>
                 <Icon name="link" />{" "}
@@ -363,20 +377,22 @@ export function VerifyPage({
                 <Icon name="chevron" size={18} />
               </label>
 
-              <label>
-                <Icon name="document" />
-                <span>
-                  <strong>Upload a PDF</strong>
-                  <small>PDF, up to 10 MB</small>
-                </span>
-                <input
-                  type="file"
-                  accept="application/pdf"
-                  onChange={handlePdfUpload}
-                  disabled={processing || isExtractingPdf}
-                />
-                <Icon name="chevron" size={18} />
-              </label>
+              {canUsePdfInput && (
+                <label>
+                  <Icon name="document" />
+                  <span>
+                    <strong>Upload a PDF</strong>
+                    <small>PDF, up to 10 MB</small>
+                  </span>
+                  <input
+                    type="file"
+                    accept="application/pdf"
+                    onChange={handlePdfUpload}
+                    disabled={processing || isExtractingPdf}
+                  />
+                  <Icon name="chevron" size={18} />
+                </label>
+              )}
             </div>
 
             {urlOpen && (
@@ -390,6 +406,7 @@ export function VerifyPage({
                   placeholder="https://example.com/article"
                   disabled={isExtractingUrl || processing}
                 />
+
                 <button
                   onClick={handleUrlImport}
                   disabled={!articleUrl.trim() || isExtractingUrl || processing}
@@ -472,6 +489,7 @@ export function VerifyPage({
               </button>
             </div>
           </div>
+
           <div className="verify-notice">
             <Icon name="bolt" size={19} />
             <div>
